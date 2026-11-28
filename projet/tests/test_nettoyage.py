@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
  
-from prevision_consommation_electrique import data
+from projet import data
  
  
 def serie_horaire(valeurs, debut="2016-03-07"):  # un lundi
