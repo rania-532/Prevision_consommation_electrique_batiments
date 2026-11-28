@@ -1,8 +1,8 @@
 import pandas as pd
 import pytest
 
-from projet.monprojet.config import BATIMENTS, PROCESSED_DIR
-from data import (
+from monprojet.config import BATIMENTS, PROCESSED_DIR
+from monprojet.data import (
     ajouter_variables_temporelles,
     interpoler_petits_trous,
     masque_lignes_evaluables,
@@ -20,7 +20,6 @@ def test_runs_sequences():
 
 def test_interpolation_limite_trous():
     idx = pd.date_range("2016-01-01", periods=10, freq="h")
-    # Trou de 2h (à interpoler) puis trou de 5h (à laisser en NaN)
     vals = [10.0, None, None, 13.0, 14.0, None, None, None, None, None]
     df = pd.DataFrame({"b1": vals}, index=idx)
     out, imp = interpoler_petits_trous(df, max_h=3)
@@ -33,7 +32,10 @@ def test_interpolation_limite_trous():
 
 def test_nettoyage_conserve_aberrants_par_defaut():
     idx = pd.date_range("2016-01-01", periods=8, freq="h")
-    df = pd.DataFrame({"b1": [10.0, 12.0, 11.0, 10000.0, 12.0, 10.0, 11.0, 12.0]}, index=idx)
+    df = pd.DataFrame(
+        {"b1": [10.0, 12.0, 11.0, 10000.0, 12.0, 10.0, 11.0, 12.0]},
+        index=idx,
+    )
     out, imp, _ = nettoyer_electricite(df, retirer_aberrants=False)
     assert out.loc[idx[3], "b1"] == 10000.0
     assert not imp.loc[idx[3], "b1"]
