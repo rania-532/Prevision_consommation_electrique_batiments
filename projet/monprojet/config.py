@@ -1,26 +1,49 @@
-
-"""Configuration du projet : c'est le seul fichier à adapter à votre sujet."""
-
+"""Chemins et paramètres du projet."""
+from dataclasses import dataclass
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parent.parent
-
-# --- Vos données -------------------------------------------------------------
-DATA_PATH = ROOT / "data" / "cantine_repas.csv"
-TARGET = "repas_servis"
-FEATURES = None
-TEXT_COLUMN = None 
-
-# --- Type de problème --------------------------------------------------------
-TASK = "regression"
-MAIN_METRIC = "mae"  # Métrique principale pour choisir le meilleur modèle
-# Classification : accuracy, recall, precision, f1
-# Régression : mae, rmse, r2
-
-# --- Découpage entraînement / test -------------------------------------------
-SPLIT = "chronologique"  # "random" ou "chronologique"
-TIME_COLUMN = "date"  # colonne de date, obligatoire si SPLIT = "chronologique"
-TEST_SIZE = 0.2
-SEED = 42
-
-MODELS_DIR = ROOT / "models"
+ 
+RACINE = Path(__file__).resolve().parents[1]
+DATA = RACINE / "data"
+RAW = DATA / "raw" / "bdg2"
+INTERIM = DATA / "interim"
+PROCESSED = DATA / "processed"
+FICHIER_JEU = PROCESSED / "bdg2_elec_clean.parquet"
+ 
+GRAINE = 42
+HEURES_2_ANS = 17_544
+HEURE_PRODUCTION = 11  # hypothèse de travail : prévision produite à 11 h pour le lendemain
+ 
+# À renseigner après les notebooks 02 et 03 (voir l'ADR « choix du jeu de données »)
+SITE: str | None = None
+BATIMENTS: list[str] = []
+ 
+ 
+@dataclass(frozen=True)
+class Selection:
+    max_nan_pct: float = 10.0
+    max_trou_h: int = 24 * 14
+    max_zeros_pct: float = 10.0
+    min_par_usage: int = 2
+    min_candidats_usage: int = 5
+    n_batiments: int = 20
+ 
+ 
+@dataclass(frozen=True)
+class Seuils:
+    zero_h: int = 24          # zéros consécutifs -> NaN
+    fige_h: int = 6           # même valeur consécutive -> NaN
+    k: float = 6.0            # multiple de l'échelle robuste (MAD) pour les aberrants
+    trou_interp_h: int = 3    # trous <= 3 h interpolés (et marqués)
+    meteo_interp_h: int = 6   # trous de météo <= 6 h interpolés
+    meteo_max_nan: float = 40.0  # % de NaN au-delà duquel une variable météo est écartée
+ 
+ 
+# Plages plausibles de la météo (provisoires) : une valeur hors plage devient NaN
+PLAGES_METEO = {
+    "airTemperature": (-60, 60), "dewTemperature": (-60, 40), "seaLvlPressure": (850, 1090),
+    "windSpeed": (0, 60), "windDirection": (0, 360), "cloudCoverage": (0, 9),
+    "precipDepth1HR": (0, 150), "precipDepth6HR": (0, 400),
+}
+ 
+SELECTION = Selection()
+SEUILS = Seuils()
