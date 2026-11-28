@@ -14,8 +14,29 @@ HEURES_2_ANS = 17_544
 HEURE_PRODUCTION = 11  # hypothèse de travail : prévision produite à 11 h pour le lendemain
  
 # À renseigner après les notebooks 02 et 03 (voir l'ADR « choix du jeu de données »)
-SITE: str | None = None
-BATIMENTS: list[str] = []
+SITE: str | None = "Fox"
+BATIMENTS: list[str] = [
+    "Fox_assembly_Carlos",
+    "Fox_assembly_Kathie",
+    "Fox_assembly_Lakeisha",
+    "Fox_education_Andre",
+    "Fox_education_Charles",
+    "Fox_education_Jaclyn",
+    "Fox_education_Kendrick",
+    "Fox_education_Lesley",
+    "Fox_education_Melinda",
+    "Fox_education_Miguelina",
+    "Fox_lodging_Helen",
+    "Fox_lodging_Jina",
+    "Fox_lodging_Stephen",
+    "Fox_office_Berniece",
+    "Fox_office_Brandy",
+    "Fox_office_Margarita",
+    "Fox_office_Rowena",
+    "Fox_office_Zachary",
+    "Fox_public_Lauren",
+    "Fox_public_Martin",
+]
  
  
 @dataclass(frozen=True)
