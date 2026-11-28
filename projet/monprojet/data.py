@@ -1,185 +1,218 @@
-"""Chargement, sélection, nettoyage et assemblage des données BDG2 (électricité horaire)."""
 from __future__ import annotations
- 
+
 import numpy as np
 import pandas as pd
- 
-from projet.monprojet import config
 
-COLONNES_IDENTITE = ["building_id", "site_id", "primaryspaceusage", "sqm"]
+from config import (
+    BATIMENTS,
+    FIGE_H,
+    FIGE_RESOLUTION_MIN,
+    INTERIM_DIR,
+    K_ABERRANTS,
+    METEO_INTERP_H,
+    METEO_MAX_NAN,
+    METEO_SANS_INTERP,
+    PLAGES_METEO,
+    PROCESSED_DIR,
+    RAW_DIR,
+    RETIRER_ABERRANTS,
+    SITE,
+    TROU_INTERP_H,
+    ZERO_H,
+)
 
- 
-# --------------------------------------------------------------------- utilitaires
+
 def runs(masque: pd.Series) -> pd.Series:
-    """Pour chaque heure True : longueur de la série de True qui la contient (0 sinon)."""
+    """Pour chaque heure où masque est True : longueur de la série consécutive de True."""
     groupe = (masque != masque.shift()).cumsum()
     return masque.groupby(groupe).transform("sum") * masque
- 
- 
+
+
 def plus_long_trou(serie: pd.Series) -> int:
     """Plus longue suite d'heures manquantes consécutives."""
-    return int(runs(serie.isna()).max())
- 
- 
-# --------------------------------------------------------------------------- lecture
-def lire_metadata() -> pd.DataFrame:
-    return pd.read_csv(config.RAW / "metadata.csv")
- 
- 
-def lire_electricite(fichier: str = "electricity.csv", colonnes: list[str] | None = None) -> pd.DataFrame:
-    """Lit l'électricité (format large). `colonnes` limite la lecture aux bâtiments voulus."""
-    usecols = None if colonnes is None else ["timestamp", *colonnes]
-    return pd.read_csv(config.RAW / fichier, usecols=usecols, parse_dates=["timestamp"], index_col="timestamp")
- 
- 
-def lire_meteo(site: str) -> pd.DataFrame:
-    meteo = pd.read_csv(config.RAW / "weather.csv", parse_dates=["timestamp"])
-    return meteo[meteo["site_id"] == site]
- 
- 
-# ------------------------------------------------------------------------- sélection
-def qualite_batiments(elec: pd.DataFrame, meta: pd.DataFrame) -> pd.DataFrame:
-    """Qualité de chaque bâtiment (NaN, trous, zéros, négatifs, consommation) + métadonnées."""
-    colonnes = elec.columns.intersection(meta["building_id"])
-    m = meta.drop_duplicates("building_id").set_index("building_id").loc[colonnes].copy()
-    m.index.name = "building_id"
-    m["pct_nan"] = elec[colonnes].isna().mean() * 100
-    m["plus_long_trou_h"] = elec[colonnes].apply(plus_long_trou)
-    m["pct_zeros"] = (elec[colonnes] == 0).mean() * 100
-    m["nb_negatifs"] = (elec[colonnes] < 0).sum()
-    m["kwh_moyen"] = elec[colonnes].mean()
-    m["kwh_par_m2"] = m["kwh_moyen"] / m["sqm"]
-    return m
- 
- 
-def filtrer_candidats(qualite: pd.DataFrame, site: str, sel: config.Selection = config.SELECTION,
-                      usages_exclus: list[str] | None = None) -> pd.DataFrame:
-    """Applique les filtres de sélection aux bâtiments d'un site (voir l'entonnoir du notebook 02)."""
-    c = qualite[qualite["site_id"] == site]
-    c = c[c["primaryspaceusage"].notna() & ~c["primaryspaceusage"].isin(usages_exclus or [])]
-    c = c[(c["pct_nan"] <= sel.max_nan_pct) & (c["plus_long_trou_h"] <= sel.max_trou_h) & (c["pct_zeros"] <= sel.max_zeros_pct)]
-    c = c[(c["kwh_moyen"] > 0) & c["sqm"].notna() & (c["sqm"] > 0)]
-    effectifs = c["primaryspaceusage"].value_counts()
-    return c[c["primaryspaceusage"].map(effectifs) >= sel.min_candidats_usage]
- 
- 
-def tirage_stratifie(candidats: pd.DataFrame, n: int, min_par_usage: int, graine: int = config.GRAINE) -> list[str]:
-    """Tire n bâtiments au hasard (graine fixe), avec au moins `min_par_usage` par usage."""
-    rng = np.random.default_rng(graine)
-    choisis: list[str] = []
-    for _, groupe in candidats.groupby("primaryspaceusage"):
-        k = min(min_par_usage, len(groupe))
-        choisis += rng.choice(groupe.index.to_numpy(), size=k, replace=False).tolist()
-    if len(choisis) > n:
-        raise ValueError(f"{len(choisis)} bâtiments réservés pour {n} : baisser min_par_usage.")
-    reste = candidats.index.difference(choisis).to_numpy()
-    if len(reste) < n - len(choisis):
-        raise ValueError(f"Seulement {len(candidats)} candidats pour {n} bâtiments.")
-    choisis += rng.choice(reste, size=n - len(choisis), replace=False).tolist()
-    return sorted(choisis)
- 
- 
-# -------------------------------------------------------------------------- nettoyage
+    val = runs(serie.isna()).max()
+    return int(val) if pd.notna(val) else 0
+
+
+def verifier_index_horaire(df: pd.DataFrame) -> None:
+    """Vérifie que l'index temporel est trié, unique et horaire continu."""
+    attendu = pd.date_range(df.index.min(), df.index.max(), freq="h")
+    assert df.index.is_monotonic_increasing, "Index temporel non trié."
+    assert df.index.is_unique, "Doublons dans l'index temporel."
+    assert len(attendu.difference(df.index)) == 0, "Heures manquantes dans l'index."
+
+
+def masques_simples(X: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Détecte négatifs, zéros consécutifs et plateaux figés (hors faible résolution)."""
+    negatif = X < 0
+    zeros_long = (X == 0).apply(runs) >= ZERO_H
+    fige = ((X.diff() == 0) & (X != 0)).apply(runs) >= FIGE_H
+    faible_res = X.nunique() < FIGE_RESOLUTION_MIN
+    if faible_res.any():
+        fige.loc[:, faible_res] = False
+    return negatif, zeros_long, fige
+
+
 def ecart_robuste(X: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
-    """Écart à la médiane glissante (même heure, même jour de semaine, ± 2 semaines) et échelle MAD."""
-    g = [X.index.dayofweek, X.index.hour]
-    ref = X.groupby(g).transform(lambda s: s.rolling(5, center=True, min_periods=3).median())
+    """Écart à la médiane glissante centrée par (jour_semaine, heure) et échelle MAD."""
+    groupes = [X.index.dayofweek, X.index.hour]
+    ref = X.groupby(groupes).transform(
+        lambda s: s.rolling(5, center=True, min_periods=3).median()
+    )
     ecart = X - ref
     echelle = 1.4826 * ecart.abs().median()
-    return ecart, echelle.where(echelle > 0)  # échelle nulle : pas de détection
- 
- 
-def detecter_suspects(X: pd.DataFrame, zero_h: int, fige_h: int, k: float) -> dict[str, pd.DataFrame]:
-    """Masques (True = valeur suspecte) : négatifs, zéros longs, valeurs figées, aberrants."""
-    negatif = X < 0
-    zeros_longs = (X == 0).apply(runs) >= zero_h
-    figes = ((X.diff() == 0) & (X != 0)).apply(runs) >= fige_h
-    ecart, echelle = ecart_robuste(X.mask(negatif | zeros_longs | figes))
-    aberrants = ecart.abs() > k * echelle
-    return {"negatifs": negatif, "zeros_longs": zeros_longs, "figes": figes, "aberrants": aberrants}
- 
- 
-def interpoler_petits_trous(df: pd.DataFrame, max_h: int) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Interpole seulement les trous de longueur <= max_h ; renvoie les données et le masque des valeurs interpolées."""
+    return ecart, echelle.where(echelle > 0)
+
+
+def interpoler_petits_trous(
+    df: pd.DataFrame, max_h: int
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Interpole uniquement les trous de longueur <= max_h ; retourne (df_interpole, masque_impute)."""
     longueur = df.isna().apply(runs)
     a_remplir = df.isna() & (longueur <= max_h)
     interpole = df.interpolate(method="time", limit_area="inside")
-    return df.where(~a_remplir, interpole), a_remplir & interpole.notna()
- 
- 
-def nettoyer_electricite(X: pd.DataFrame, seuils: config.Seuils = config.SEUILS):
-    """Renvoie (données nettoyées, masque des valeurs interpolées, masques de détection)."""
-    masques = detecter_suspects(X, seuils.zero_h, seuils.fige_h, seuils.k)
-    suspect = None
-    for m in masques.values():
-        suspect = m if suspect is None else suspect | m
-    nettoye, interpole = interpoler_petits_trous(X.mask(suspect), seuils.trou_interp_h)
-    return nettoye, interpole, masques
- 
- 
-def nettoyer_valeurs_meteo(w: pd.DataFrame) -> pd.DataFrame:
-    """Précipitation -1 (« trace », hypothèse) -> 0 ; valeurs hors plage plausible -> NaN."""
-    w = w.copy()
-    for col in ("precipDepth1HR", "precipDepth6HR"):
-        if col in w:
-            w[col] = w[col].where(w[col] != -1, 0.0)
-    hors = pd.DataFrame({c: (w[c] < lo) | (w[c] > hi) for c, (lo, hi) in config.PLAGES_METEO.items() if c in w})
-    return w.mask(hors)
- 
- 
-def preparer_meteo(meteo: pd.DataFrame, index: pd.DatetimeIndex, seuils: config.Seuils = config.SEUILS) -> pd.DataFrame:
-    """Aligne la météo du site sur l'index des compteurs, nettoie les valeurs, écarte les variables trop vides, interpole les petits trous."""
-    w = (meteo.drop_duplicates("timestamp").set_index("timestamp").sort_index()
-         .drop(columns=["site_id"], errors="ignore").reindex(index))
+    masque_impute = a_remplir & interpole.notna()
+    resultat = df.where(~masque_impute, interpole)
+    return resultat, masque_impute
+
+
+def nettoyer_electricite(
+    X: pd.DataFrame,
+    retirer_aberrants: bool = RETIRER_ABERRANTS,
+) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, pd.DataFrame]]:
+    """Applique les règles de nettoyage électricité (notebook 03)."""
+    verifier_index_horaire(X)
+    negatif, zeros_long, fige = masques_simples(X)
+    ecart, echelle = ecart_robuste(X.mask(negatif | zeros_long | fige))
+    aberrant = ecart.abs() > K_ABERRANTS * echelle
+
+    masque_retrait = negatif | zeros_long | fige
+    if retirer_aberrants:
+        masque_retrait = masque_retrait | aberrant
+
+    Xc = X.mask(masque_retrait)
+    Xf, imputed = interpoler_petits_trous(Xc, TROU_INTERP_H)
+    masques = {
+        "negatif": negatif,
+        "zeros_long": zeros_long,
+        "fige": fige,
+        "aberrant": aberrant,
+    }
+    return Xf, imputed, masques
+
+
+def nettoyer_meteo(w_raw: pd.DataFrame, index_cible: pd.DatetimeIndex) -> pd.DataFrame:
+    """Filtre, nettoie et interpole les variables météo sur l'index cible."""
+    w = w_raw.copy()
+    if "site_id" in w.columns and SITE is not None:
+        w = w[w["site_id"] == SITE].drop(columns=["site_id"])
+
+    w = w.drop_duplicates("timestamp").set_index("timestamp").sort_index()
+    w = w.reindex(index_cible)
     w.index.name = "timestamp"
-    w = nettoyer_valeurs_meteo(w)
-    pct_nan = w.isna().mean() * 100
-    gardees = pct_nan[pct_nan <= seuils.meteo_max_nan].index.tolist()
-    return interpoler_petits_trous(w[gardees], seuils.meteo_interp_h)[0]
- 
- 
-# -------------------------------------------------------------------------- assemblage
-def en_long(df: pd.DataFrame, nom: str) -> pd.DataFrame:
-    return df.reset_index().melt(id_vars="timestamp", var_name="building_id", value_name=nom)
- 
- 
-def construire_jeu(batiments: list[str] | None = None, site: str | None = None,
-                   seuils: config.Seuils = config.SEUILS) -> pd.DataFrame:
-    """Jeu final au format long : une ligne par bâtiment et par heure (kwh nettoyé, kwh_imputed, kwh_raw, météo)."""
-    batiments, site = batiments or config.BATIMENTS, site or config.SITE
-    if not batiments or not site:
-        raise ValueError("Renseigner SITE et BATIMENTS dans config.py (résultats du notebook 02).")
-    meta = lire_metadata()
-    identite = meta.loc[meta["building_id"].isin(batiments), COLONNES_IDENTITE]
-    brut = lire_electricite("electricity.csv", batiments)
-    nettoye, interpole, _ = nettoyer_electricite(brut, seuils)
-    meteo = preparer_meteo(lire_meteo(site), brut.index, seuils)
-    jeu = (en_long(nettoye, "kwh")
-           .merge(en_long(interpole.astype(bool), "kwh_imputed"), on=["timestamp", "building_id"])
-           .merge(en_long(brut, "kwh_raw"), on=["timestamp", "building_id"])
-           .merge(identite, on="building_id", how="left")
-           .merge(meteo.reset_index(), on="timestamp", how="left")
-           .sort_values(["building_id", "timestamp"]).reset_index(drop=True))
-    jeu["kwh_imputed"] = jeu["kwh_imputed"].astype(bool)
-    return jeu
- 
- 
-def sauvegarder_jeu(jeu: pd.DataFrame, chemin=config.FICHIER_JEU) -> None:
-    chemin.parent.mkdir(parents=True, exist_ok=True)
-    jeu.to_parquet(chemin, index=False)
- 
- 
-def charger_jeu(chemin=config.FICHIER_JEU) -> pd.DataFrame:
-    return pd.read_parquet(chemin)
- 
- 
-def decouper_chrono(jeu: pd.DataFrame, date_test: str = "2017-01-01") -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Découpage chronologique : entraînement avant `date_test`, test à partir de `date_test`."""
-    avant = jeu["timestamp"] < pd.Timestamp(date_test)
-    return jeu[avant], jeu[~avant]
- 
- 
-if __name__ == "__main__":
-    jeu = construire_jeu()
-    sauvegarder_jeu(jeu)
-    print(f"{len(jeu):,} lignes · {jeu['building_id'].nunique()} bâtiments -> {config.FICHIER_JEU}")
+
+    for col in ("precipDepth1HR", "precipDepth6HR"):
+        if col in w.columns:
+            w[col] = w[col].where(w[col] != -1, 0.0)
+
+    cols_plage = [c for c in PLAGES_METEO if c in w.columns]
+    hors = pd.DataFrame(
+        {c: (w[c] < PLAGES_METEO[c][0]) | (w[c] > PLAGES_METEO[c][1]) for c in cols_plage},
+        index=w.index,
+    )
+    w = w.mask(hors)
+
+    pct_meteo = w.isna().mean() * 100
+    gardees = pct_meteo[pct_meteo <= METEO_MAX_NAN].index.tolist()
+    a_interpoler = [c for c in gardees if c not in METEO_SANS_INTERP]
+
+    w_f = w[gardees].copy()
+    if a_interpoler:
+        w_interp, _ = interpoler_petits_trous(w_f[a_interpoler], METEO_INTERP_H)
+        w_f[a_interpoler] = w_interp
+
+    return w_f
+
+
+def _en_long(df: pd.DataFrame, nom_colonne: str) -> pd.DataFrame:
+    return df.reset_index().melt(
+        id_vars="timestamp", var_name="building_id", value_name=nom_colonne
+    )
+
+
+def construire_jeu_propre(
+    batiments: list[str] | None = None,
+    sauvegarder: bool = True,
+) -> pd.DataFrame:
+    """Charge, nettoie et assemble le jeu de données long au format parquet."""
+    choisis = batiments if batiments is not None else BATIMENTS
+    lire = dict(
+        usecols=["timestamp"] + choisis,
+        parse_dates=["timestamp"],
+        index_col="timestamp",
+    )
+    X = pd.read_csv(RAW_DIR / "electricity.csv", **lire)
+    w_raw = pd.read_csv(RAW_DIR / "weather.csv", parse_dates=["timestamp"])
+
+    meta_path = INTERIM_DIR / "batiments-retenus.csv"
+    if meta_path.exists():
+        meta = pd.read_csv(meta_path)
+    else:
+        meta = pd.DataFrame(
+            {
+                "building_id": choisis,
+                "site_id": SITE,
+                "primaryspaceusage": np.nan,
+                "sqm": np.nan,
+            }
+        )
+
+    Xf, imputed, _ = nettoyer_electricite(X)
+    w_f = nettoyer_meteo(w_raw, X.index)
+
+    long_df = (
+        _en_long(Xf, "kwh")
+        .merge(_en_long(imputed.astype(bool), "kwh_imputed"), on=["timestamp", "building_id"])
+        .merge(_en_long(X, "kwh_raw"), on=["timestamp", "building_id"])
+        .merge(meta, on="building_id", how="left")
+        .merge(w_f.reset_index(), on="timestamp", how="left")
+        .sort_values(["building_id", "timestamp"])
+        .reset_index(drop=True)
+    )
+    long_df["kwh_imputed"] = long_df["kwh_imputed"].astype(bool)
+
+    if sauvegarder:
+        PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+        long_df.to_parquet(PROCESSED_DIR / "bdg2_elec_clean.parquet", index=False)
+
+    return long_df
+
+
+def ajouter_variables_temporelles(df: pd.DataFrame) -> pd.DataFrame:
+    """Ajoute les variables calendaires et la consommation surfacique (notebook 04)."""
+    out = df.copy()
+    ts = pd.to_datetime(out["timestamp"])
+    out["annee"] = ts.dt.year
+    out["mois"] = ts.dt.month
+    out["jour_sem"] = ts.dt.dayofweek
+    out["heure"] = ts.dt.hour
+    if "sqm" in out.columns:
+        out["kwh_m2"] = out["kwh"] / out["sqm"]
+    return out
+
+
+def masque_lignes_evaluables(df: pd.DataFrame) -> pd.Series:
+    """Retourne True pour les lignes non manquantes et non interpolées (notebook 04)."""
+    return df["kwh"].notna() & (~df["kwh_imputed"].astype(bool))
+
+
+def retards_disponibles_lendemain(
+    retards: list[int],
+    heure_production: int = 11,
+) -> pd.DataFrame:
+    """Indique pour chaque retard L et chaque heure cible (0..23) du lendemain s'il est disponible."""
+    heures_cibles = np.arange(24)
+    return pd.DataFrame(
+        {lag: lag >= 25 + heures_cibles - heure_production for lag in retards},
+        index=heures_cibles,
+    )
