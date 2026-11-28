@@ -3,7 +3,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from config import (
+from .config import (
     BATIMENTS,
     FIGE_H,
     FIGE_RESOLUTION_MIN,
