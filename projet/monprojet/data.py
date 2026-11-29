@@ -155,18 +155,10 @@ def construire_jeu_propre(
     w_raw = pd.read_csv(RAW_DIR / "weather.csv", parse_dates=["timestamp"])
 
     meta_path = INTERIM_DIR / "batiments-retenus.csv"
-    if meta_path.exists():
-        meta = pd.read_csv(meta_path)
-    else:
-        meta = pd.DataFrame(
-            {
-                "building_id": choisis,
-                "site_id": SITE,
-                "primaryspaceusage": np.nan,
-                "sqm": np.nan,
-            }
-        )
+    if not meta_path.exists():
+        raise FileNotFoundError(f"Fichier manquant : {meta_path}")
 
+    meta = pd.read_csv(meta_path)
     Xf, imputed, _ = nettoyer_electricite(X)
     w_f = nettoyer_meteo(w_raw, X.index)
 
@@ -216,3 +208,7 @@ def retards_disponibles_lendemain(
         {lag: lag >= 25 + heures_cibles - heure_production for lag in retards},
         index=heures_cibles,
     )
+
+
+if __name__ == "__main__":
+    construire_jeu_propre()

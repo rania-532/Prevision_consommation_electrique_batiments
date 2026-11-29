@@ -1,8 +1,8 @@
 from pathlib import Path
 
 # Chemins du projet (depuis la racine du dépôt)
-PROJECT_ROOT: Path = Path(__file__).resolve().parent
-DATA_DIR: Path = PROJECT_ROOT.parent / "data"
+ROOT_DIR = Path(__file__).resolve().parents[1]
+DATA_DIR: Path = ROOT_DIR / "data"
 RAW_DIR: Path = DATA_DIR / "raw" / "bdg2"
 INTERIM_DIR: Path = DATA_DIR / "interim"
 PROCESSED_DIR: Path = DATA_DIR / "processed"
