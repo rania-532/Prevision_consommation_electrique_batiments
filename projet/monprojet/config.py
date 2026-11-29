@@ -1,26 +1,61 @@
-
-"""Configuration du projet : c'est le seul fichier à adapter à votre sujet."""
-
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+# Chemins du projet (depuis la racine du dépôt)
+PROJECT_ROOT: Path = Path(__file__).resolve().parent
+DATA_DIR: Path = PROJECT_ROOT.parent / "data"
+RAW_DIR: Path = DATA_DIR / "raw" / "bdg2"
+INTERIM_DIR: Path = DATA_DIR / "interim"
+PROCESSED_DIR: Path = DATA_DIR / "processed"
 
-# --- Vos données -------------------------------------------------------------
-DATA_PATH = ROOT / "data" / "cantine_repas.csv"
-TARGET = "repas_servis"
-FEATURES = None
-TEXT_COLUMN = None 
+# Périmètre retenu après les notebooks 02 et 03 (ADR « choix du jeu de données »)
+SITE: str | None = "Fox"
+SEED: int = 42
+BATIMENTS: list[str] = [
+    "Fox_assembly_Carlos",
+    "Fox_assembly_Kathie",
+    "Fox_assembly_Lakeisha",
+    "Fox_education_Andre",
+    "Fox_education_Charles",
+    "Fox_education_Jaclyn",
+    "Fox_education_Kendrick",
+    "Fox_education_Lesley",
+    "Fox_education_Melinda",
+    "Fox_education_Miguelina",
+    "Fox_lodging_Helen",
+    "Fox_lodging_Jina",
+    "Fox_lodging_Stephen",
+    "Fox_office_Berniece",
+    "Fox_office_Brandy",
+    "Fox_office_Margarita",
+    "Fox_office_Rowena",
+    "Fox_office_Zachary",
+    "Fox_public_Lauren",
+    "Fox_public_Martin",
+]
 
-# --- Type de problème --------------------------------------------------------
-TASK = "regression"
-MAIN_METRIC = "mae"  # Métrique principale pour choisir le meilleur modèle
-# Classification : accuracy, recall, precision, f1
-# Régression : mae, rmse, r2
+# Paramètres de nettoyage électricité (notebook 03)
+ZERO_H: int = 1
+FIGE_H: int = 24
+FIGE_RESOLUTION_MIN: int = 100
+RETIRER_ABERRANTS: bool = False
+K_ABERRANTS: float = 15.0
+TROU_INTERP_H: int = 3
 
-# --- Découpage entraînement / test -------------------------------------------
-SPLIT = "chronologique"  # "random" ou "chronologique"
-TIME_COLUMN = "date"  # colonne de date, obligatoire si SPLIT = "chronologique"
-TEST_SIZE = 0.2
-SEED = 42
+# Paramètres de nettoyage météo (notebook 03)
+METEO_INTERP_H: int = 6
+METEO_MAX_NAN: float = 40.0
+METEO_SANS_INTERP: list[str] = ["windDirection"]
+PLAGES_METEO: dict[str, tuple[float, float]] = {
+    "airTemperature": (-60.0, 60.0),
+    "dewTemperature": (-60.0, 40.0),
+    "seaLvlPressure": (850.0, 1090.0),
+    "windSpeed": (0.0, 60.0),
+    "windDirection": (0.0, 360.0),
+    "cloudCoverage": (0.0, 9.0),
+    "precipDepth1HR": (0.0, 150.0),
+    "precipDepth6HR": (0.0, 400.0),
+}
 
-MODELS_DIR = ROOT / "models"
+# Paramètres de prévision / retards (notebook 04)
+HEURE_PRODUCTION: int = 11
+RETARDS_TESTES: list[int] = [24, 48, 72, 168, 336]

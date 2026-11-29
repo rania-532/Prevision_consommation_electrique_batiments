@@ -1,196 +1,218 @@
+from __future__ import annotations
 
-"""Chargement et découpage des données.
-
-Chargement du fichier CSV et séparation des données
-pour entraîner et tester les modèles.
-"""
-
+import numpy as np
 import pandas as pd
-from sklearn.model_selection import train_test_split
 
-from monprojet import config
-
-
-def load_data(path=None) -> pd.DataFrame:
-    """Lit le fichier CSV et renvoie un DataFrame.
-
-    - Lit config.DATA_PATH ou le chemin path s'il est fourni.
-    - Vérifie que la colonne cible existe.
-    - Supprime les lignes où la cible est manquante.
-    """
-    if path is None:
-        path = config.DATA_PATH
-
-    df = pd.read_csv(path)
-
-    if config.TARGET not in df.columns:
-        raise ValueError(
-            f"La colonne cible '{config.TARGET}' "
-            "n'existe pas dans le fichier CSV."
-        )
-
-    df = df.dropna(subset=[config.TARGET]).reset_index(drop=True)
-
-    if df.empty:
-        raise ValueError(
-            "Aucune donnée disponible après suppression "
-            "des lignes dont la cible est manquante."
-        )
-
-    return df
+from .config import (
+    BATIMENTS,
+    FIGE_H,
+    FIGE_RESOLUTION_MIN,
+    INTERIM_DIR,
+    K_ABERRANTS,
+    METEO_INTERP_H,
+    METEO_MAX_NAN,
+    METEO_SANS_INTERP,
+    PLAGES_METEO,
+    PROCESSED_DIR,
+    RAW_DIR,
+    RETIRER_ABERRANTS,
+    SITE,
+    TROU_INTERP_H,
+    ZERO_H,
+)
 
 
-def feature_columns(df: pd.DataFrame) -> list:
-    """Retourne les colonnes d'entrée du modèle.
-
-    Utilise config.FEATURES si elle est définie.
-    Sinon, exclut la cible et la colonne de date.
-    """
-    if config.FEATURES is not None:
-        missing = [c for c in config.FEATURES if c not in df.columns]
-
-        if missing:
-            raise ValueError(
-                f"Les colonnes suivantes sont absentes : {missing}"
-            )
-
-        return list(config.FEATURES)
-
-    excluded = {config.TARGET, config.TIME_COLUMN}
-
-    return [c for c in df.columns if c not in excluded]
+def runs(masque: pd.Series) -> pd.Series:
+    """Pour chaque heure où masque est True : longueur de la série consécutive de True."""
+    groupe = (masque != masque.shift()).cumsum()
+    return masque.groupby(groupe).transform("sum") * masque
 
 
-def split(df: pd.DataFrame):
-    """Renvoie X_train, X_test, y_train, y_test.
+def plus_long_trou(serie: pd.Series) -> int:
+    """Plus longue suite d'heures manquantes consécutives."""
+    val = runs(serie.isna()).max()
+    return int(val) if pd.notna(val) else 0
 
-    - En mode random : découpage aléatoire.
-    - En mode chronologique : les observations les plus récentes
-      sont utilisées pour le test.
-    """
-    if config.TARGET not in df.columns:
-        raise ValueError(
-            f"La colonne cible '{config.TARGET}' "
-            "n'existe pas dans le DataFrame."
-        )
 
-    if not 0 < config.TEST_SIZE < 1:
-        raise ValueError("TEST_SIZE doit être compris entre 0 et 1.")
+def verifier_index_horaire(df: pd.DataFrame) -> None:
+    """Vérifie que l'index temporel est trié, unique et horaire continu."""
+    attendu = pd.date_range(df.index.min(), df.index.max(), freq="h")
+    assert df.index.is_monotonic_increasing, "Index temporel non trié."
+    assert df.index.is_unique, "Doublons dans l'index temporel."
+    assert len(attendu.difference(df.index)) == 0, "Heures manquantes dans l'index."
 
-    features = feature_columns(df)
 
-    if not features:
-        raise ValueError(
-            "Aucune colonne disponible pour les variables d'entrée."
-        )
+def masques_simples(X: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Détecte négatifs, zéros consécutifs et plateaux figés (hors faible résolution)."""
+    negatif = X < 0
+    zeros_long = (X == 0).apply(runs) >= ZERO_H
+    fige = ((X.diff() == 0) & (X != 0)).apply(runs) >= FIGE_H
+    faible_res = X.nunique() < FIGE_RESOLUTION_MIN
+    if faible_res.any():
+        fige.loc[:, faible_res] = False
+    return negatif, zeros_long, fige
 
-    X = df[features]
-    y = df[config.TARGET]
 
-    if len(df) < 2:
-        raise ValueError(
-            "Au moins deux lignes sont nécessaires pour le découpage."
-        )
+def ecart_robuste(X: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
+    """Écart à la médiane glissante centrée par (jour_semaine, heure) et échelle MAD."""
+    groupes = [X.index.dayofweek, X.index.hour]
+    ref = X.groupby(groupes).transform(
+        lambda s: s.rolling(5, center=True, min_periods=3).median()
+    )
+    ecart = X - ref
+    echelle = 1.4826 * ecart.abs().median()
+    return ecart, echelle.where(echelle > 0)
 
-    if config.SPLIT == "random":
-        stratify = None
 
-        if config.TASK == "classification":
-            counts = y.value_counts()
+def interpoler_petits_trous(
+    df: pd.DataFrame, max_h: int
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Interpole uniquement les trous de longueur <= max_h ; retourne (df_interpole, masque_impute)."""
+    longueur = df.isna().apply(runs)
+    a_remplir = df.isna() & (longueur <= max_h)
+    interpole = df.interpolate(method="time", limit_area="inside")
+    masque_impute = a_remplir & interpole.notna()
+    resultat = df.where(~masque_impute, interpole)
+    return resultat, masque_impute
 
-            if len(counts) > 1 and counts.min() >= 2:
-                n_test = max(1, int(len(df) * config.TEST_SIZE))
-                n_train = len(df) - n_test
 
-                if n_test >= len(counts) and n_train >= len(counts):
-                    stratify = y
+def nettoyer_electricite(
+    X: pd.DataFrame,
+    retirer_aberrants: bool = RETIRER_ABERRANTS,
+) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, pd.DataFrame]]:
+    """Applique les règles de nettoyage électricité (notebook 03)."""
+    verifier_index_horaire(X)
+    negatif, zeros_long, fige = masques_simples(X)
+    ecart, echelle = ecart_robuste(X.mask(negatif | zeros_long | fige))
+    aberrant = ecart.abs() > K_ABERRANTS * echelle
 
-        X_train, X_test, y_train, y_test = train_test_split(
-            X,
-            y,
-            test_size=config.TEST_SIZE,
-            random_state=config.SEED,
-            stratify=stratify,
-        )
+    masque_retrait = negatif | zeros_long | fige
+    if retirer_aberrants:
+        masque_retrait = masque_retrait | aberrant
 
-    elif config.SPLIT == "chronologique":
-        if config.TIME_COLUMN is None:
-            raise ValueError(
-                "TIME_COLUMN doit être défini pour un découpage chronologique."
-            )
+    Xc = X.mask(masque_retrait)
+    Xf, imputed = interpoler_petits_trous(Xc, TROU_INTERP_H)
+    masques = {
+        "negatif": negatif,
+        "zeros_long": zeros_long,
+        "fige": fige,
+        "aberrant": aberrant,
+    }
+    return Xf, imputed, masques
 
-        if config.TIME_COLUMN not in df.columns:
-            raise ValueError(
-                f"La colonne temporelle '{config.TIME_COLUMN}' "
-                "n'existe pas dans le DataFrame."
-            )
 
-        dates = pd.to_datetime(
-            df[config.TIME_COLUMN],
-            errors="raise",
-        )
+def nettoyer_meteo(w_raw: pd.DataFrame, index_cible: pd.DatetimeIndex) -> pd.DataFrame:
+    """Filtre, nettoie et interpole les variables météo sur l'index cible."""
+    w = w_raw.copy()
+    if "site_id" in w.columns and SITE is not None:
+        w = w[w["site_id"] == SITE].drop(columns=["site_id"])
 
-        if dates.isna().any():
-            raise ValueError(
-                "La colonne temporelle contient des dates manquantes."
-            )
+    w = w.drop_duplicates("timestamp").set_index("timestamp").sort_index()
+    w = w.reindex(index_cible)
+    w.index.name = "timestamp"
 
-        # Trier chronologiquement : passé pour l'entraînement,
-        # observations les plus récentes pour le test.
-        indices = dates.sort_values(kind="stable").index
+    for col in ("precipDepth1HR", "precipDepth6HR"):
+        if col in w.columns:
+            w[col] = w[col].where(w[col] != -1, 0.0)
 
-        n_test = max(1, int(len(df) * config.TEST_SIZE))
+    cols_plage = [c for c in PLAGES_METEO if c in w.columns]
+    hors = pd.DataFrame(
+        {c: (w[c] < PLAGES_METEO[c][0]) | (w[c] > PLAGES_METEO[c][1]) for c in cols_plage},
+        index=w.index,
+    )
+    w = w.mask(hors)
 
-        if n_test >= len(df):
-            raise ValueError(
-                "Le jeu de données est trop petit pour effectuer le découpage."
-            )
+    pct_meteo = w.isna().mean() * 100
+    gardees = pct_meteo[pct_meteo <= METEO_MAX_NAN].index.tolist()
+    a_interpoler = [c for c in gardees if c not in METEO_SANS_INTERP]
 
-        train_indices = indices[:-n_test]
-        test_indices = indices[-n_test:]
+    w_f = w[gardees].copy()
+    if a_interpoler:
+        w_interp, _ = interpoler_petits_trous(w_f[a_interpoler], METEO_INTERP_H)
+        w_f[a_interpoler] = w_interp
 
-        X_train = X.loc[train_indices]
-        X_test = X.loc[test_indices]
-        y_train = y.loc[train_indices]
-        y_test = y.loc[test_indices]
+    return w_f
 
+
+def _en_long(df: pd.DataFrame, nom_colonne: str) -> pd.DataFrame:
+    return df.reset_index().melt(
+        id_vars="timestamp", var_name="building_id", value_name=nom_colonne
+    )
+
+
+def construire_jeu_propre(
+    batiments: list[str] | None = None,
+    sauvegarder: bool = True,
+) -> pd.DataFrame:
+    """Charge, nettoie et assemble le jeu de données long au format parquet."""
+    choisis = batiments if batiments is not None else BATIMENTS
+    lire = dict(
+        usecols=["timestamp"] + choisis,
+        parse_dates=["timestamp"],
+        index_col="timestamp",
+    )
+    X = pd.read_csv(RAW_DIR / "electricity.csv", **lire)
+    w_raw = pd.read_csv(RAW_DIR / "weather.csv", parse_dates=["timestamp"])
+
+    meta_path = INTERIM_DIR / "batiments-retenus.csv"
+    if meta_path.exists():
+        meta = pd.read_csv(meta_path)
     else:
-        raise ValueError(
-            f"Valeur SPLIT invalide : '{config.SPLIT}'. "
-            "Utilisez 'random' ou 'chronologique'."
+        meta = pd.DataFrame(
+            {
+                "building_id": choisis,
+                "site_id": SITE,
+                "primaryspaceusage": np.nan,
+                "sqm": np.nan,
+            }
         )
 
-    return X_train, X_test, y_train, y_test
+    Xf, imputed, _ = nettoyer_electricite(X)
+    w_f = nettoyer_meteo(w_raw, X.index)
+
+    long_df = (
+        _en_long(Xf, "kwh")
+        .merge(_en_long(imputed.astype(bool), "kwh_imputed"), on=["timestamp", "building_id"])
+        .merge(_en_long(X, "kwh_raw"), on=["timestamp", "building_id"])
+        .merge(meta, on="building_id", how="left")
+        .merge(w_f.reset_index(), on="timestamp", how="left")
+        .sort_values(["building_id", "timestamp"])
+        .reset_index(drop=True)
+    )
+    long_df["kwh_imputed"] = long_df["kwh_imputed"].astype(bool)
+
+    if sauvegarder:
+        PROCESSED_DIR.mkdir(parents=True, exist_ok=True)
+        long_df.to_parquet(PROCESSED_DIR / "bdg2_elec_clean.parquet", index=False)
+
+    return long_df
 
 
-if __name__ == "__main__":
-    # Vérification rapide du chargement et du découpage.
-    df = load_data()
+def ajouter_variables_temporelles(df: pd.DataFrame) -> pd.DataFrame:
+    """Ajoute les variables calendaires et la consommation surfacique (notebook 04)."""
+    out = df.copy()
+    ts = pd.to_datetime(out["timestamp"])
+    out["annee"] = ts.dt.year
+    out["mois"] = ts.dt.month
+    out["jour_sem"] = ts.dt.dayofweek
+    out["heure"] = ts.dt.hour
+    if "sqm" in out.columns:
+        out["kwh_m2"] = out["kwh"] / out["sqm"]
+    return out
 
-    print("Données chargées avec succès.")
-    print(f"Fichier : {config.DATA_PATH}")
-    print(f"Nombre de lignes : {len(df)}")
-    print(f"Cible : {config.TARGET}")
-    print(f"Variables d'entrée : {feature_columns(df)}")
 
-    X_train, X_test, y_train, y_test = split(df)
+def masque_lignes_evaluables(df: pd.DataFrame) -> pd.Series:
+    """Retourne True pour les lignes non manquantes et non interpolées (notebook 04)."""
+    return df["kwh"].notna() & (~df["kwh_imputed"].astype(bool))
 
-    print("\nDécoupage terminé.")
-    print(f"X_train : {X_train.shape}")
-    print(f"X_test  : {X_test.shape}")
-    print(f"y_train : {y_train.shape}")
-    print(f"y_test  : {y_test.shape}")
 
-    if config.SPLIT == "chronologique":
-        print(
-            "\nPériode d'entraînement :",
-            pd.to_datetime(df.loc[X_train.index, config.TIME_COLUMN]).min(),
-            "→",
-            pd.to_datetime(df.loc[X_train.index, config.TIME_COLUMN]).max(),
-        )
-        print(
-            "Période de test :",
-            pd.to_datetime(df.loc[X_test.index, config.TIME_COLUMN]).min(),
-            "→",
-            pd.to_datetime(df.loc[X_test.index, config.TIME_COLUMN]).max(),
-        )
+def retards_disponibles_lendemain(
+    retards: list[int],
+    heure_production: int = 11,
+) -> pd.DataFrame:
+    """Indique pour chaque retard L et chaque heure cible (0..23) du lendemain s'il est disponible."""
+    heures_cibles = np.arange(24)
+    return pd.DataFrame(
+        {lag: lag >= 25 + heures_cibles - heure_production for lag in retards},
+        index=heures_cibles,
+    )

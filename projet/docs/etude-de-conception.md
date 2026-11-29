@@ -1,8 +1,8 @@
 # Étude de conception — Application intelligente de prévision de la consommation électrique d'un bâtiment
 
 **Groupe :** 4  
-**Version :** 1.0 — Brouillon  
-**Date :** 19/10/2026
+**Version :** 2.0 — Alignée notebooks 02 à 04 et ADR 002  
+**Date :** 27/11/2026
 
 ## 1. Contexte et utilisateurs
 
@@ -28,10 +28,10 @@ Développer une application basée sur le machine learning permettant de prévoi
 
 ### 2.3 Objectifs spécifiques
 
-- Collecter et préparer les données de consommation électrique.
-- Analyser les tendances et les variations de consommation.
+- Collecter, nettoyer et préparer les données de consommation électrique et météo.
+- Analyser les tendances, la saisonnalité, l'autocorrélation et la stabilité interannuelle.
 - Entraîner et comparer plusieurs modèles de prévision.
-- Évaluer les performances des modèles.
+- Évaluer les performances des modèles sur les données non interpolées.
 - Intégrer le modèle retenu dans une application Streamlit.
 - Visualiser les données historiques et les consommations prévues.
 
@@ -39,7 +39,7 @@ Développer une application basée sur le machine learning permettant de prévoi
 
 - Consultation des données historiques.
 - Visualisation de la consommation sous forme de graphiques.
-- Sélection de l'horizon de prévision selon les capacités du modèle.
+- Sélection de l'horizon de prévision selon les capacités du modèle et l'heure de production.
 - Affichage des consommations prévues.
 - Comparaison entre les valeurs prévues et les valeurs réelles lorsque celles-ci sont disponibles.
 
@@ -47,88 +47,77 @@ Développer une application basée sur le machine learning permettant de prévoi
 
 | Sous-problème | Approche retenue | Objectif |
 |---|---|---|
-| Préparation des données | Règles de nettoyage avec pandas et numpy | Obtenir des données fiables |
-| Analyse des consommations | Statistiques et visualisations | Identifier les tendances et la saisonnalité |
+| Préparation des données | Règles de nettoyage documentées (ADR 002) avec pandas et numpy | Obtenir des données fiables et traçables (`kwh_imputed`) |
+| Analyse des consommations | Statistiques, autocorrélation et visualisations | Identifier profils horaires, saisonnalité et écarts 2016–2017 |
 | Prévision de la consommation | Machine learning avec scikit-learn | Apprendre les comportements de consommation |
-| Évaluation des modèles | MAE et RMSE | Comparer les performances |
+| Évaluation des modèles | MAE et RMSE sur lignes non interpolées | Comparer les performances équitablement |
 | Interface utilisateur | Streamlit | Présenter les données et les prévisions |
-| Tests | pytest | Vérifier le fonctionnement des composants |
+| Tests | pytest | Vérifier les fonctions de nettoyage et contrats de données |
 
-Une méthode de référence simple sera comparée aux modèles de machine learning afin de vérifier que leur complexité apporte une amélioration réelle.
+Une méthode de référence simple (baseline) sera comparée aux modèles de machine learning afin de vérifier que leur complexité apporte une amélioration réelle.
 
 ## 4. Données
 
-### 4.1 Source envisagée
+### 4.1 Source et périmètre retenus
 
-Le jeu de données envisagé est le **Building Data Genome Project 2 (BDG2)**, qui contient des mesures de consommation de bâtiments ainsi que des données météorologiques associées.
+Le jeu de données utilisé est le **Building Data Genome Project 2 (BDG2)** :
+- Source : https://github.com/buds-lab/building-data-genome-project-2
+- Publication scientifique : https://doi.org/10.1038/s41597-020-00712-x
 
-Source : https://github.com/buds-lab/building-data-genome-project-2
+Suite aux notebooks 02 à 04 et à l'ADR 002, le périmètre retenu est le site **Fox** et **20 bâtiments** (`SEED = 42`) sur **17 544 heures** (2016–2017, 24 h × 731 jours), répartis sur 5 usages (`Education`, `Lodging/residential`, `Public services`, `Office`, `Entertainment/public assembly`).
 
-Publication scientifique : https://doi.org/10.1038/s41597-020-00712-x
+### 4.2 Variables du jeu préparé
 
-La sélection définitive des données sera effectuée après vérification de leur disponibilité, de leur structure, de leur licence et de leur adéquation avec le problème étudié.
-
-### 4.2 Variables envisagées
-
-- Date et heure de mesure.
-- Consommation électrique.
-- Identifiant du bâtiment, si nécessaire.
-- Variables météorologiques disponibles et pertinentes.
+Le jeu final (`data/processed/bdg2_elec_clean.parquet`, 350 880 lignes) contient :
+- `timestamp`, `building_id`, `site_id`, `primaryspaceusage`, `sqm` ;
+- `kwh` (nettoyée), `kwh_raw` (brute), `kwh_imputed` (booléen indiquant une interpolation) ;
+- Variables météo filtrées et nettoyées sur le site `Fox` (`airTemperature`, `cloudCoverage`, `dewTemperature`, `precipDepth1HR`, `seaLvlPressure`, `windDirection`, `windSpeed` ; `precipDepth6HR` écartée car > 40 % de NaN).
 
 ### 4.3 Préparation des données
 
-Les opérations prévues comprennent :
-
-- Le chargement des fichiers.
-- La vérification des types et des unités.
-- Le traitement des valeurs manquantes et des doublons.
-- La vérification des dates et de la fréquence des mesures.
-- La création de variables temporelles.
-- La séparation chronologique des données pour l'entraînement, la validation et le test.
-
-Les données brutes seront conservées séparément des données préparées.
+Les opérations appliquées (détails dans l'ADR 002) comprennent :
+- Le chargement ciblé des bâtiments retenus et la vérification de l'index horaire continu.
+- Le masquage des valeurs négatives (`< 0`), des zéros (`>= 1 h`) et des plateaux non nuls figés (`>= 24 h`, hors compteurs à faible résolution `< 100` valeurs distinctes).
+- La détection informative des aberrants (`K = 15 × MAD`), sans suppression par défaut (`RETIRER_ABERRANTS = False`) afin de ne pas effacer de vrais pics.
+- L'interpolation temporelle limitée aux petits trous (`<= 3 h` pour l'électricité ; `<= 6 h` pour la météo hors `windDirection`, variable circulaire) avec marquage `kwh_imputed`.
+- L'export vers `data/processed/bdg2_elec_clean.parquet`, en conservant les données brutes intouchées dans `data/raw/bdg2`.
 
 ## 5. Modélisation et critères d'évaluation
 
 ### 5.1 Modèles envisagés
 
 Les approches suivantes seront étudiées :
-
-- **Baseline :** utilisation de la consommation observée à une période comparable.
+- **Baseline :** utilisation d'une consommation historique comparable disponible à l'heure de production.
 - **Régression Ridge :** modèle de régression linéaire régularisée.
 - **Random Forest :** modèle basé sur un ensemble d'arbres de décision.
-- **Gradient Boosting :** modèle d'ensemble à évaluer selon les résultats obtenus.
+- **Gradient Boosting :** modèle d'ensemble pour capturer les relations non linéaires (notamment météo et profils horaires).
 
-Le choix final dépendra des performances mesurées sur les données de validation.
+### 5.2 Métriques et règle d'évaluation
 
-### 5.2 Métriques d'évaluation
+- **MAE (Mean Absolute Error)** et **RMSE (Root Mean Squared Error)**.
+- Règle d'évaluation : exclusion des lignes où `kwh` est `NaN` ou `kwh_imputed` est `True`, sur **les mêmes lignes pour tous les modèles**.
 
-- **MAE (Mean Absolute Error) :** mesure l'erreur absolue moyenne.
-- **RMSE (Root Mean Squared Error) :** pénalise davantage les erreurs importantes.
+### 5.3 Stratégie de validation et disponibilité des retards
 
-Les résultats seront calculés sur des données de test qui n'auront pas servi à entraîner ou à régler les modèles.
-
-### 5.3 Stratégie de validation
-
-La séparation des données respectera leur ordre chronologique afin d'éviter d'utiliser des informations futures pour prévoir le passé.
-
-Les performances des modèles seront comparées à celles de la baseline. Les résultats et les critères d'acceptation définitifs seront fixés après les premiers essais.
+- Séparation chronologique : entraînement sur **2016**, test sur **2017** (aucun seuil ni prédiction ajusté sur 2017).
+- Pour l'horizon J+1 à l'heure de production `HEURE_PRODUCTION = 11`, un retard de `L` heures n'est utilisable que s'il est connu à l'instant de production (`L >= 25 + heure_cible - HEURE_PRODUCTION`) ; les retards de `168 h` et `336 h` restent disponibles sur toutes les heures.
+- Vigilance particulière sur les bâtiments présentant un fort écart de niveau entre 2017 et 2016 (`Fox_assembly_Lakeisha`, `Fox_education_Kendrick`, `Fox_office_Berniece`).
 
 ## 6. Architecture de l'application
 
-L'application sera organisée en plusieurs composants indépendants :
+L'application est organisée en composants modulaires :
 
-1. **Configuration :** centralisation des chemins et paramètres dans `config.py`.
-2. **Gestion des données :** chargement et préparation dans `data.py`.
+1. **Configuration :** chemins et paramètres centralisés dans `monprojet/config.py`.
+2. **Gestion des données :** nettoyage, assemblage et fonctions utilitaires dans `monprojet/data.py`.
 3. **Entraînement :** entraînement et évaluation des modèles dans `train.py`.
-4. **Stockage du modèle :** sauvegarde du modèle retenu dans `models/`.
+4. **Stockage du modèle :** sauvegarde des modèles dans `models/`.
 5. **Prédiction :** chargement du modèle et génération des prévisions dans `predict.py`.
-6. **Interface :** affichage interactif des données et des prévisions avec Streamlit dans `ui/`.
-7. **Tests :** vérification du fonctionnement des composants dans `tests/`.
+6. **Interface :** visualisation interactive dans `ui/` avec Streamlit.
+7. **Tests :** tests unitaires et d'intégration dans `tests/` (dont `tests/test_nettoyage.py`).
 
 ### Flux de fonctionnement
 
-Données brutes → Préparation → Entraînement et évaluation → Modèle sauvegardé → Prédiction → Interface Streamlit.
+Données brutes (`data/raw/bdg2`) → Nettoyage et préparation (`monprojet/data.py` → `data/processed/bdg2_elec_clean.parquet`) → Entraînement et évaluation → Modèle sauvegardé → Prédiction → Interface Streamlit.
 
 ## 7. Choix technologiques
 
@@ -151,12 +140,12 @@ Les versions précises des dépendances seront définies dans `requirements.txt`
 
 | Risque | Conséquence possible | Mesure prévue |
 |---|---|---|
-| Données manquantes ou incorrectes | Prévisions moins fiables | Contrôle et nettoyage des données |
-| Historique insuffisant | Difficulté à apprendre les tendances | Vérification de la couverture temporelle |
-| Surapprentissage | Mauvaise généralisation | Validation chronologique et comparaison des modèles |
-| Pics difficiles à prévoir | Erreurs importantes pendant les périodes critiques | Analyse spécifique des erreurs |
-| Différences entre bâtiments | Performances variables | Évaluation adaptée aux données disponibles |
-| Mauvaise utilisation des prévisions | Décisions énergétiques inadaptées | Présentation claire des limites du modèle |
+| Données manquantes ou incorrectes | Prévisions moins fiables | Contrôle, masquage et marquage `kwh_imputed` |
+| Historique insuffisant ou dérive interannuelle | Difficulté à apprendre ou écarts 2016–2017 | Séparation chronologique 2016 / 2017 et suivi des bâtiments atypiques |
+| Fuite de données ou usage de retards indisponibles | Biais d'évaluation ou prévision impossible en production | Respect strict de la disponibilité des retards à l'heure de production et exclusion des points interpolés à l'évaluation |
+| Pics difficiles à prévoir | Erreurs importantes pendant les périodes critiques | Conservation des aberrants au nettoyage et analyse ciblée des erreurs |
+| Différences entre bâtiments | Performances variables selon usage et surface | Prise en compte de `primaryspaceusage`, `sqm` et comparaison globale / par profil |
+| Mauvaise utilisation des prévisions | Décisions énergétiques inadaptées | Affichage clair des limites et rôle d'aide à la décision |
 
 Le système constitue une aide à la décision. Il ne commande pas automatiquement les équipements électriques du bâtiment.
 
@@ -170,7 +159,7 @@ Le projet comprend la préparation des données, l'analyse exploratoire, le dév
 
 ### 9.2 Limites
 
-- Les performances dépendent de la qualité et de la quantité des données disponibles.
+- Les seuils de nettoyage ont été calibrés sur le site Fox : ils devront être revus si d'autres sites sont ajoutés.
 - La généralisation à d'autres bâtiments devra être évaluée séparément.
 - Les prévisions météorologiques futures ne pourront être utilisées que si elles sont disponibles au moment de la prédiction.
 - Le système fournit des prévisions et ne réalise pas de pilotage automatique.
@@ -180,4 +169,4 @@ Les extensions éventuelles, comme les alertes avancées ou les recommandations 
 
 ## Conclusion
 
-Ce projet vise à concevoir une application intelligente permettant d'anticiper la consommation électrique d'un bâtiment grâce au machine learning. La séparation entre la préparation des données, l'entraînement, la prédiction et l'interface Streamlit permettra de développer une solution modulaire, testable et évolutive.
+Ce projet vise à concevoir une application intelligente permettant d'anticiper la consommation électrique d'un bâtiment grâce au machine learning. L'alignement entre les notebooks d'exploration, les règles de nettoyage documentées (ADR 002) et les modules `config.py` / `data.py` pose une base reproductible et testable pour la modélisation et l'interface Streamlit.
