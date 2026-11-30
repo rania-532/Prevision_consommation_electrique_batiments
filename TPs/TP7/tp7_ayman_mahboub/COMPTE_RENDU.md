@@ -124,13 +124,17 @@ https://github.com/rania-532/Prevision_consommation_electrique_batiments/actions
 
 ## 4. Sprint 3 : publier et déployer
 
-> **Conditions du test.** Le déploiement a été simulé sur mon PC, dans un **dossier temporaire** qui joue le rôle du PC de déploiement. Ce dossier contient seulement `compose.yaml` (copié de `deploy/`), `.env`, `models/` et `data/` : il n'y a ni Python ni code source. L'image `maintai:v0.5.0` a été construite localement, car le tag `v0.5.0` n'a pas encore été poussé et l'image n'est donc pas sur ghcr.io. Le port 8000 étant occupé par un autre projet, les ports utilisés sont 8010 (API) et 8511 (interface).
+> **Conditions du test.** Le déploiement a été simulé sur mon PC, dans un **dossier temporaire** qui joue le rôle du PC de déploiement. Ce dossier contient seulement `compose.yaml` (copié de `deploy/`), `.env`, `models/` et `data/` : il n'y a ni Python ni code source. Pour ces essais, l'image `maintai:v0.5.0` a été construite localement à partir du même code que celle publiée ensuite sur ghcr.io. Le port 8000 étant occupé par un autre projet, les ports utilisés sont 8010 (API) et 8511 (interface).
 
 Le nom complet de l'image publiée (dernière ligne de l'étape « Publier l'image ») :
 
 ```
-ghcr.io/rania-532/maintai:v0.5.0   (nom attendu ; publié après git tag v0.5.0 && git push origin v0.5.0)
+Image publiée : ghcr.io/rania-532/maintai:v0.5.0
 ```
+
+Run du tag `v0.5.0` (jobs `test` et `image` verts, étape « Publier l'image » réussie) :
+https://github.com/rania-532/Prevision_consommation_electrique_batiments/actions/runs/46415676666
+Vérification : `docker pull ghcr.io/rania-532/maintai:v0.5.0` télécharge bien l'image.
 
 Sur le PC de déploiement (prénom du membre : Ayman, test local), sortie de `docker compose ps` :
 
@@ -219,6 +223,6 @@ L'image (code et bibliothèques) est publiée par la CI sur ghcr.io pour chaque 
 
 ## 9. Ce qui reste flou
 
-- Le sprint 3 n'a été fait que sur un seul PC (dossier temporaire, image construite localement). Restent à faire : pousser le tag `v0.5.0` pour publier l'image sur ghcr.io, la rendre publique ou se connecter avec `docker login ghcr.io` sur le PC de déploiement, et refaire les essais depuis un autre PC du réseau (`http://<IP>:8000`).
+- Le sprint 3 n'a été fait que sur un seul PC (dossier temporaire, image construite localement). L'image est publiée sur ghcr.io ; il reste à refaire les essais depuis un autre PC du réseau (`http://<IP>:8000`), avec `MAINTAI_IMAGE=ghcr.io/rania-532/maintai:v0.5.0`.
 - Comment lier proprement une version de l'image à une version du modèle (artefact de CI ou registre MLflow) pour que le retour arrière ramène les deux ensemble.
 - Combien de relevés reçus il faut réellement pour juger une dérive (le seuil de 30 relevés et la limite de 0,5 écart-type sont des choix arbitraires).
