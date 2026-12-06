@@ -6,6 +6,8 @@ DATA_DIR: Path = ROOT_DIR / "data"
 RAW_DIR: Path = DATA_DIR / "raw" / "bdg2"
 INTERIM_DIR: Path = DATA_DIR / "interim"
 PROCESSED_DIR: Path = DATA_DIR / "processed"
+MODELS_DIR: Path = ROOT_DIR / "models"
+MODELE_PATH: Path = MODELS_DIR / "lightgbm.joblib"
  
 # Périmètre retenu après les notebooks 02 et 03 (ADR 001)
 SITE: str | None = "Fox"
@@ -56,6 +58,19 @@ PLAGES_METEO: dict[str, tuple[float, float]] = {
     "precipDepth6HR": (0.0, 400.0),
 }
  
-# Paramètres de prévision / retards (notebook 04)
+# Paramètres de prévision J+1 (notebook 04, ADR 003)
 HEURE_PRODUCTION: int = 11
-RETARDS_TESTES: list[int] = [24, 48, 72, 168, 336]
+RETARDS_TESTES: list[int] = [24, 48, 72, 168, 336]   # exploration (notebook 04)
+RETARDS: list[int] = [24, 48, 168, 336]              # retards utilisés par les modèles
+RETARDS_TOUTES_HEURES: list[int] = [48, 168, 336]    # connus pour les 24 h cibles
+DATE_VALIDATION: str = "2016-10-01"                  # validation = oct.-déc. 2016
+DATE_TEST: str = "2017-01-01"                        # test = 2017, utilisé une seule fois
+METEO_COLS: list[str] = [
+    "airTemperature",
+    "cloudCoverage",
+    "dewTemperature",
+    "precipDepth1HR",
+    "seaLvlPressure",
+    "windDirection",
+    "windSpeed",
+]
