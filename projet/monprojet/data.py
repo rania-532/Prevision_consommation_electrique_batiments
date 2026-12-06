@@ -2,9 +2,12 @@ from __future__ import annotations
  
 import numpy as np
 import pandas as pd
+from pandas.tseries.holiday import USFederalHolidayCalendar
  
 from .config import (
     BATIMENTS,
+    DATE_TEST,
+    DATE_VALIDATION,
     FIGE_H,
     FIGE_RESOLUTION_MIN,
     HEURE_PRODUCTION,
@@ -16,6 +19,8 @@ from .config import (
     PLAGES_METEO,
     PROCESSED_DIR,
     RAW_DIR,
+    RETARDS,
+    RETARDS_TOUTES_HEURES,
     RETIRER_ABERRANTS,
     SITE,
     TROU_INTERP_H,
@@ -182,13 +187,16 @@ def construire_jeu_propre(
  
  
 def ajouter_variables_temporelles(df: pd.DataFrame) -> pd.DataFrame:
-    """Ajoute les variables calendaires et la consommation surfacique (notebook 04)."""
+    """Variables calendaires (heure, jour, mois, week-end, férié) et consommation surfacique."""
     out = df.copy()
     ts = pd.to_datetime(out["timestamp"])
     out["annee"] = ts.dt.year
     out["mois"] = ts.dt.month
     out["jour_sem"] = ts.dt.dayofweek
     out["heure"] = ts.dt.hour
+    out["weekend"] = (out["jour_sem"] >= 5).astype(int)
+    feries = USFederalHolidayCalendar().holidays(ts.min(), ts.max())
+    out["ferie"] = ts.dt.normalize().isin(feries).astype(int)
     if "sqm" in out.columns:
         out["kwh_m2"] = out["kwh"] / out["sqm"]
     return out
@@ -209,6 +217,41 @@ def retards_disponibles_lendemain(
         {lag: lag >= 25 + heures_cibles - heure_production for lag in retards},
         index=heures_cibles,
     )
+ 
+ 
+def ajouter_retards(df: pd.DataFrame) -> pd.DataFrame:
+    """lag_L = kwh d'il y a L heures, mis à NaN s'il n'est pas connu à HEURE_PRODUCTION."""
+    out = df.sort_values(["building_id", "timestamp"]).reset_index(drop=True)
+    heure = out["timestamp"].dt.hour
+    dispo = retards_disponibles_lendemain(RETARDS, HEURE_PRODUCTION)
+    for lag in RETARDS:
+        passe = out.groupby("building_id")["kwh"].shift(lag)
+        out[f"lag_{lag}"] = passe.where(heure.map(dispo[lag]))
+    return out
+ 
+ 
+def masque_lignes_communes(df: pd.DataFrame) -> pd.Series:
+    """Lignes évaluables dont les retards 'toutes heures' sont présents (même jeu pour tous les modèles)."""
+    cols = [f"lag_{lag}" for lag in RETARDS_TOUTES_HEURES]
+    return masque_lignes_evaluables(df) & df[cols].notna().all(axis=1)
+ 
+ 
+def decouper(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Découpage chronologique : entraînement, validation (fin 2016), test (2017)."""
+    ts = df["timestamp"]
+    return (
+        df[ts < DATE_VALIDATION],
+        df[(ts >= DATE_VALIDATION) & (ts < DATE_TEST)],
+        df[ts >= DATE_TEST],
+    )
+ 
+ 
+def charger_jeu_prepare() -> pd.DataFrame:
+    """Parquet propre + calendrier + retards : tableau prêt pour le ML."""
+    df = pd.read_parquet(PROCESSED_DIR / "bdg2_elec_clean.parquet")
+    df = ajouter_retards(ajouter_variables_temporelles(df))
+    df["building_id"] = df["building_id"].astype("category")
+    return df
  
  
 if __name__ == "__main__":
