@@ -186,9 +186,9 @@ Pas nécessairement. Un score de 0,40 indique une certaine similarité, mais il 
 
 Branche : tp8-bikikre-rania
 
-Commits : [références des commits]
+Commits : 6a6db869 (HEAD -> feature/tp8-bikikre-rania, origin/feature/tp8-bikikre-rania) feat(tp8): implement structured extraction and RAG indexing
 
-Lien de la pull request : [URL de la PR]
+Lien de la pull request : https://github.com/rania-532/Prevision_consommation_electrique_batiments/pull/58
 
 État de la CI : verte 
 
