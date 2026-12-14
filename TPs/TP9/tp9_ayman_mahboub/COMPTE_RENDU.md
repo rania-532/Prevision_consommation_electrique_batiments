@@ -1,6 +1,6 @@
 # Compte rendu · TP9, partie 2 : un assistant qui répond, cite et se défend
 
-**Groupe :** …  ·  **Membres :** Ayman Mahboub  ·  **Date :** 14/12/2026
+**Groupe :** G2  ·  **Membres :** Ayman Mahboub  ·  **Date :** 14/12/2026
 
 > Remplissez chaque partie dans ce fichier, puis rendez-le avec la pull request du TP9.
 > Collez les sorties du terminal entre les lignes ``` (trois accents graves).
@@ -222,9 +222,9 @@ Dépôt du groupe : `rania-532/Prevision_consommation_electrique_batiments`, dos
 
 Branche : `feature/tp9-ayman-mahboub`, partie de `main`. Le `ci.yml` du TP9 remplace celui de la racine, avec `working-directory: TPs/TP9/tp9_ayman_mahboub`.
 
-Pull request : `feature/tp9-ayman-mahboub` → `main` (lien : …)
+Pull request : [#67](https://github.com/rania-532/Prevision_consommation_electrique_batiments/pull/67), `feature/tp9-ayman-mahboub` → `main`, fusionnée le 14/12/2026 (commit de fusion `be1a5e5`).
 
-CI : en local, les mêmes étapes que le `ci.yml` passent : `ruff check maintai tests ui` → `All checks passed!` ; `python -m pytest` → `102 passed`. État sur GitHub : …
+CI : en local, les mêmes étapes que le `ci.yml` passent : `ruff check maintai tests ui` → `All checks passed!` ; `python -m pytest` → `102 passed`. État sur GitHub : aucun run de CI n'apparaît dans l'onglet Actions, ni pour la pull request #67 ni pour la fusion sur `main` (dernier run visible : 08/12/2026). La CI n'a donc pas encore été vue verte sur GitHub : à vérifier dans Actions, et à relancer si besoin (« Re-run » ou un nouveau push).
 
 ## 9. Ce qui reste flou
 
