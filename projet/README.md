@@ -1,4 +1,3 @@
-
 # Prévision de la consommation électrique de bâtiments
 
 Application de prévision horaire de la consommation électrique du lendemain, avec API REST et interface web.
@@ -24,7 +23,7 @@ Interface Streamlit  ──HTTP──>  API FastAPI  ──>  Modèle LightGBM +
 
 > Miller C. et al., « The Building Data Genome Project 2 », *Scientific Data* 7, 368 (2020).
 
-Les données ne sont pas versionnées. Le fichier `bdg2_elec_clean.parquet` doit être placé dans `data/processed/`.
+Les dossiers `data/` et `models/` ne sont pas dans Git : ils sont versionnés avec DVC (voir la section « Données et modèles (DVC) »). Le fichier `bdg2_elec_clean.parquet` se récupère avec `dvc pull` et se place dans `data/processed/`.
 
 ## Installation
 
@@ -36,6 +35,60 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
+Puis récupérer les données et le modèle : voir « Données et modèles (DVC) ».
+
+## Données et modèles (DVC)
+
+Git ne garde que de petits fichiers pointeurs (`data.dvc`, `models.dvc`). Les vrais fichiers sont dans un stockage partagé : le dossier OneDrive `dvc-stockage-batiments`.
+
+### Récupérer les données et le modèle (une seule fois)
+
+1. Dans OneDrive web, ouvrir le dossier partagé et choisir « Ajouter un raccourci à Mes fichiers ».
+2. Vérifier le chemin réel du dossier :
+
+```powershell
+Test-Path "$env:OneDrive\dvc-stockage-batiments"    # doit afficher True
+```
+
+3. Depuis `projet/` :
+
+```powershell
+dvc remote modify --local stockage url "$env:OneDrive\dvc-stockage-batiments"
+dvc pull
+```
+
+L'option `--local` garde le chemin sur votre PC : il n'est pas envoyé sur Git. Si le chemin vérifié à l'étape 2 est différent, utiliser celui-là.
+
+Après chaque `git pull` qui modifie `data.dvc` ou `models.dvc`, relancer `dvc pull`.
+
+### Modifier les données ou le modèle
+
+Ne jamais faire `git add data/` ni `git add models/`. Pour les données :
+
+```powershell
+dvc add data
+git add data.dvc
+git commit -m "Met à jour les données"
+dvc push
+git push
+```
+
+Même méthode pour le modèle, avec `models` et `models.dvc`. Le `dvc push` se fait toujours **avant** le `git push`, sinon les autres membres ne pourront pas récupérer les fichiers.
+
+### Ajouter un gros fichier (corpus ou index RAG)
+
+Les gros fichiers vont dans DVC et non dans Git. Pour un nouveau dossier, par exemple `rag_index/` :
+
+```powershell
+dvc add rag_index
+git add rag_index.dvc .gitignore
+git commit -m "Versionne rag_index avec DVC"
+dvc push
+git push
+```
+
+Si une règle du `.gitignore` ignore déjà ce dossier, la retirer avant `dvc add`. Les clés d'API vont dans `.env`, jamais dans Git.
+
 ## Utilisation
 
 ### 1. Entraîner le modèle
@@ -45,7 +98,7 @@ python -m monprojet.train           # comparaison sur la validation
 python -m monprojet.train --test    # évaluation finale sur 2017 et sauvegarde du modèle
 ```
 
-L'évaluation finale ne doit être lancée qu'une seule fois.
+L'évaluation finale ne doit être lancée qu'une seule fois. Le modèle sauvegardé est ensuite versionné avec DVC (voir plus haut).
 
 ### 2. Lancer l'application
 
@@ -62,7 +115,7 @@ streamlit run ui/app.py                    # http://localhost:8501
 docker compose up --build
 ```
 
-Les dossiers `data/` et `models/` doivent exister en local : ils sont montés en lecture seule.
+Les dossiers `data/` et `models/` doivent exister en local (après un `dvc pull`) : ils sont montés en lecture seule.
 
 ## API
 
