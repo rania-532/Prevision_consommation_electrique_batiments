@@ -1,0 +1,8 @@
+.venv
+.venv-clean
+data
+models
+notebooks
+.git
+__pycache__
+.env

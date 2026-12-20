@@ -58,6 +58,10 @@ def test_jeu_parquet_propre():
     assert (long_df["kwh"].dropna() >= 0).all()
     assert long_df.loc[long_df["kwh_imputed"], "kwh"].notna().all()
     assert long_df["site_id"].nunique() == 1
+<<<<<<< HEAD
+=======
+    assert long_df[["sqm", "primaryspaceusage"]].notna().all().all()
+>>>>>>> bbf6afa19700fbb493e48cad163d997d157b8164
 
     enrichi = ajouter_variables_temporelles(long_df)
     valides = masque_lignes_evaluables(enrichi)

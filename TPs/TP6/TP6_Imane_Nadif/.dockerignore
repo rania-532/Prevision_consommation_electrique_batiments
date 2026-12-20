@@ -1,0 +1,20 @@
+# Ce qui n'entre jamais dans l'image : lourd, local ou secret
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.git/
+dist/
+build/
+*.egg-info/
+tests/
+
+# Données, modèle et secret : ils arrivent au lancement, jamais dans l'image
+data/
+models/
+.env
+
+# MLflow et DVC : outils d'entraînement, inutiles dans l'image
+mlflow.db
+mlruns/
+.dvc/
