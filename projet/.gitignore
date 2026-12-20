@@ -5,10 +5,6 @@
 .env
 !.env.example
 
-# Données : conserver uniquement le fichier de structure
-data/*
-!data/.gitkeep
-
 # Modèles entraînés : ne pas versionner les modèles
 models/*
 !models/.gitkeep
@@ -23,3 +19,4 @@ __pycache__/
 
 # Environnement et éditeur
 .vscode/
+/data
