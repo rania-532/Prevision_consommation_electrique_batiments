@@ -1,0 +1,250 @@
+================================================================================
+COMMANDS_TP10.txt — Procédure complète TP10 (Windows PowerShell)
+================================================================================
+Ce fichier regroupe toutes les commandes PowerShell nécessaires pour exécuter
+le TP10 de zéro sur Windows (PowerShell 5.1+ / PowerShell 7), depuis un clone
+frais du dépôt Git jusqu'à la livraison (tag v1.0.0).
+
+Légende des rôles :
+  [INIT - 1 membre]  : exécuté une seule fois lors de la mise en place initiale
+  [CHAQUE MEMBRE]    : exécuté par chaque membre de l'équipe sur son poste
+  [LIVRAISON]        : exécuté après validation complète et relecture
+
+--------------------------------------------------------------------------------
+1. Naviguer vers le dépôt
+--------------------------------------------------------------------------------
+# Exemple : si votre dépôt cloné se trouve dans C:\Users\joy\Desktop\maintai
+Set-Location C:\Users\joy\Desktop\maintai
+
+--------------------------------------------------------------------------------
+2. Basculer sur main et mettre à jour le dépôt
+--------------------------------------------------------------------------------
+# Dossier courant : racine du dépôt (ex. C:\Users\joy\Desktop\maintai)
+git switch main
+git pull origin main
+
+--------------------------------------------------------------------------------
+3. Créer et basculer sur la branche tp10
+--------------------------------------------------------------------------------
+# Dossier courant : racine du dépôt
+# [INIT - 1 membre] : créer la branche tp10 depuis main à jour
+git switch -c tp10
+
+# [CHAQUE MEMBRE] : une fois la branche tp10 poussée par le premier membre
+git fetch origin
+git switch tp10
+git pull origin tp10
+
+--------------------------------------------------------------------------------
+4. Préparer le dossier TP\TP10 et les fichiers starter
+--------------------------------------------------------------------------------
+# Dossier courant : racine du dépôt
+# [INIT - 1 membre]
+# Dézipper Session12_TP10.zip (ex. dans C:\Users\joy\Desktop\maintai-starter-tp10)
+# puis copier son contenu dans TP\TP10 :
+New-Item -ItemType Directory -Force -Path TP\TP10 | Out-Null
+Copy-Item -Path C:\Users\joy\Desktop\maintai-starter-tp10\* -Destination TP\TP10 -Recurse -Force
+Copy-Item -Path C:\Users\joy\Desktop\maintai-starter-tp10\.github -Destination TP\TP10\.github -Recurse -Force
+Copy-Item -Path C:\Users\joy\Desktop\maintai-starter-tp10\.gitignore -Destination TP\TP10\.gitignore -Force
+Copy-Item -Path C:\Users\joy\Desktop\maintai-starter-tp10\.dockerignore -Destination TP\TP10\.dockerignore -Force
+Copy-Item -Path C:\Users\joy\Desktop\maintai-starter-tp10\.env.example -Destination TP\TP10\.env.example -Force
+
+# Remplacer le workflow CI du TP9 à la racine par celui du TP10 :
+New-Item -ItemType Directory -Force -Path .github\workflows | Out-Null
+Move-Item -Path TP\TP10\.github\workflows\ci.yml -Destination .github\workflows\ci.yml -Force
+Remove-Item -Path TP\TP10\.github -Recurse -Force
+
+# Pousser le starter pour que toute l'équipe parte de la même base :
+git add .
+git commit -m "TP10 : starter"
+git push -u origin tp10
+
+--------------------------------------------------------------------------------
+5. Créer l'environnement virtuel
+--------------------------------------------------------------------------------
+# Dossier courant : TP\TP10 (ex. C:\Users\joy\Desktop\maintai\TP\TP10)
+Set-Location TP\TP10
+python -m venv .venv
+
+--------------------------------------------------------------------------------
+6. Activer l'environnement virtuel dans PowerShell
+--------------------------------------------------------------------------------
+# Dossier courant : TP\TP10
+.\.venv\Scripts\Activate.ps1
+
+# (Pour désactiver plus tard l'environnement virtuel :)
+# deactivate
+
+--------------------------------------------------------------------------------
+7. Mettre à jour pip et installer les dépendances
+--------------------------------------------------------------------------------
+# Dossier courant : TP\TP10 (avec .venv activé)
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+
+--------------------------------------------------------------------------------
+8. Installer le package TP10 en mode éditable
+--------------------------------------------------------------------------------
+# Dossier courant : TP\TP10 (avec .venv activé)
+pip install -e .
+
+--------------------------------------------------------------------------------
+9. Générer le jeu de données
+--------------------------------------------------------------------------------
+# Dossier courant : TP\TP10 (avec .venv activé)
+python -m maintai.dataset
+# Résultat attendu :
+# 5000 relevés écrits dans ...\data\sensors.csv (taux de panne : 13.6%)
+
+--------------------------------------------------------------------------------
+10. Entraîner le modèle initial
+--------------------------------------------------------------------------------
+# Dossier courant : TP\TP10 (avec .venv activé)
+python -m maintai.train
+# Résultat attendu : modèle sauvegardé dans models\model.joblib (seuil initial 0.3)
+
+--------------------------------------------------------------------------------
+11. Lancer les tests initiaux (avant implémentation)
+--------------------------------------------------------------------------------
+# Dossier courant : TP\TP10 (avec .venv activé)
+python -m pytest
+# Résultat attendu : 27 failed, 106 passed
+# (Si vous obtenez 28 failed, vérifiez que .github\workflows\ci.yml à la racine
+#  est bien celui du TP10 et non celui du TP9.)
+
+--------------------------------------------------------------------------------
+12. Lancer les tests du Sprint 1 et l'évaluation par le coût
+--------------------------------------------------------------------------------
+# Dossier courant : TP\TP10 (avec .venv activé)
+python -m pytest tests/test_evaluation.py
+# Résultat attendu : 9 passed
+
+python -m maintai.evaluation
+# Résultat attendu :
+#   Seuil théorique : 0.130 ; seuil mesuré le moins cher : 0.15
+#   Coût minimal : 348,500 DH (VP=119, FP=119, FN=17, VN=745)
+#   Écrit également models\evaluation.json
+
+--------------------------------------------------------------------------------
+13. Réentraîner après mise à jour de MAINTAI_THRESHOLD dans maintai/config.py
+--------------------------------------------------------------------------------
+# Dossier courant : TP\TP10 (avec .venv activé)
+# Après avoir remplacé "0.3" par "0.15" dans maintai/config.py et rédigé
+# docs/adr/009-seuil-par-le-cout.md :
+python -m maintai.train
+# Résultat attendu : accuracy 0.864, recall 0.875, precision 0.5, threshold 0.15
+
+python -m pytest tests/test_comportement.py -k "test_qualite_minimale_au_seuil_choisi"
+# Résultat attendu : 1 passed
+
+--------------------------------------------------------------------------------
+14. Lancer les tests du Sprint 2 et l'explicabilité en ligne de commande
+--------------------------------------------------------------------------------
+# Dossier courant : TP\TP10 (avec .venv activé)
+python -m pytest tests/test_explain.py tests/test_explain_api.py
+# Résultat attendu : 10 passed
+
+python -m maintai.explain
+# Résultat attendu :
+#   Coefficients : {'temperature_c': 1.37, 'vibration_mm_s': 2.164, 'load_pct': 1.248, 'runtime_hours': 0.718}
+#   Permutation  : {'temperature_c': 0.171, 'vibration_mm_s': 0.519, 'load_pct': 0.162, 'runtime_hours': 0.055}
+#   Relevé par défaut -> base -3.728, logit +3.062, probabilité 0.9553
+
+--------------------------------------------------------------------------------
+15. Lancer l'API et accéder à la documentation Swagger
+--------------------------------------------------------------------------------
+# Dossier courant : TP\TP10 (avec .venv activé)
+# Si vous utilisez un fichier .env :
+# Copy-Item .env.example .env
+# uvicorn maintai.api.main:app --reload --env-file .env
+uvicorn maintai.api.main:app --reload
+# Ouvrir dans le navigateur : http://localhost:8000/docs
+# Tester POST /v1/explain (pensez à cliquer sur Authorize si MAINTAI_API_KEY est définie)
+
+--------------------------------------------------------------------------------
+16. Lancer les tests du Sprint 3
+--------------------------------------------------------------------------------
+# Dossier courant : TP\TP10 (avec .venv activé)
+# Après avoir complété tests/test_comportement.py, docs/model_card.md et mis
+# __version__ = "1.0.0" dans maintai/__init__.py :
+pip install -e .
+python -m pytest tests/test_comportement.py tests/test_model_card.py tests/test_package.py
+# Résultat attendu : 14 passed (7 + 5 + 2)
+
+--------------------------------------------------------------------------------
+17. Lancer le linter et la suite complète de tests
+--------------------------------------------------------------------------------
+# Dossier courant : TP\TP10 (avec .venv activé)
+ruff check maintai tests ui
+# Résultat attendu : All checks passed!
+
+python -m pytest
+# Résultat attendu : 133 passed
+
+# Désactiver l'environnement virtuel une fois terminé :
+deactivate
+
+--------------------------------------------------------------------------------
+18. Git add, commit et push
+--------------------------------------------------------------------------------
+# Dossier courant : racine du dépôt (ex. C:\Users\joy\Desktop\maintai)
+Set-Location ..\..
+git status
+git add .
+git commit -m "TP10 : MaintAI 1.0.0 (seuil par le cout, /v1/explain, comportement, model card)"
+git push -u origin tp10
+
+# Note authentification GitHub :
+# Si git push demande vos identifiants, utilisez Git Credential Manager ou un
+# Personal Access Token (PAT) GitHub comme mot de passe (les mots de passe de
+# compte ne sont plus acceptés en HTTPS). Avec GitHub CLI : gh auth login.
+
+--------------------------------------------------------------------------------
+19. Instructions pour la Pull Request (tp10 -> main)
+--------------------------------------------------------------------------------
+# Option A (manuelle sur GitHub Web) :
+# 1. Ouvrir votre dépôt sur GitHub.
+# 2. Cliquer sur "Compare & pull request" pour la branche tp10 vers main.
+# 3. Vérifier que le workflow GitHub Actions (.github/workflows/ci.yml) passe
+#    au vert (lint, dataset, train, pytest 133 passed, docker build).
+# 4. Faire relire par un coéquipier, puis fusionner (Merge pull request) dans main.
+
+# Option B (avec GitHub CLI si installé et authentifié via `gh auth login`) :
+# gh pr create --base main --head tp10 --title "TP10 : MaintAI 1.0.0" --body "Sprint 1-3 complets, 133 passed."
+
+--------------------------------------------------------------------------------
+20. Créer et pousser le tag v1.0.0 (après fusion et CI verte sur main)
+--------------------------------------------------------------------------------
+# Dossier courant : racine du dépôt
+git switch main
+git pull origin main
+git tag v1.0.0
+git push origin v1.0.0
+# Ou pour pousser tous les tags : git push --tags
+# Ce tag déclenche la publication de l'image Docker sur ghcr.io/<compte>/maintai:v1.0.0
+
+--------------------------------------------------------------------------------
+Dépannage (Erreurs courantes sous Windows PowerShell)
+--------------------------------------------------------------------------------
+1. Erreur d'exécution de script lors de .\.venv\Scripts\Activate.ps1 :
+   "Activate.ps1 cannot be loaded because running scripts is disabled on this system."
+   Solution : autoriser l'exécution pour l'utilisateur courant :
+   Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+
+2. FileNotFoundError sur models\model.joblib :
+   Solution : exécuter dans TP\TP10 :
+   python -m maintai.dataset
+   python -m maintai.train
+
+3. 28 failed au lieu de 27 au test initial :
+   Solution : le fichier .github\workflows\ci.yml à la racine est encore celui du TP9.
+   Refaire : Move-Item -Path TP\TP10\.github\workflows\ci.yml -Destination .github\workflows\ci.yml -Force
+
+4. test_installed_version_matches_the_code échoue après passage à 1.0.0 :
+   Solution : réinstaller le package en mode éditable :
+   pip install -e .
+
+5. test_la_fiche_donne_le_seuil_du_code échoue :
+   Solution : vérifier dans docs/model_card.md la ligne exacte avec virgule :
+   Seuil utilisé : 0,15
+================================================================================
