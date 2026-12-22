@@ -43,6 +43,7 @@ Les 20 bâtiments retenus sur le site Fox (voir l'ADR 001 « choix du jeu de don
 ## Conséquences
  
 - (+) Jeu final `data/processed/bdg2_elec_clean.parquet` documenté (350 880 lignes, 20 bâtiments, ~4,3 Mo), avec colonnes : `timestamp`, `building_id`, `kwh`, `kwh_imputed`, `kwh_raw`, `site_id`, `primaryspaceusage`, `sqm`, et variables météo (`airTemperature`, `cloudCoverage`, `dewTemperature`, `precipDepth1HR`, `seaLvlPressure`, `windDirection`, `windSpeed`).
+
 - (+) Tests de contrat dans `tests/test_nettoyage.py`.
 - (−) Seuils choisis sur le site Fox : à reconsidérer si un nouveau site est ajouté.
 - (−) Les jours fériés peuvent apparaître comme « aberrants » : Les aberrants sont détectés à K = 15 (2 625 points), mais pas retirés (RETIRER_ABERRANTS = False).
@@ -53,7 +54,6 @@ Les jours fériés sont traités côté modèle par la variable ferie (calendrie
 Les profils d'été et d'hiver ont la même forme, sans décalage d'une heure.
 Les données sont donc en heure locale sans heure d'été, et aucune correction n'est nécessaire.
 
-- À la séance 3 : la logique validée est portée dans `data.py`, les seuils dans `config.py`.
  
 ## Constats pour l'équipe ML (notebook 04)
  

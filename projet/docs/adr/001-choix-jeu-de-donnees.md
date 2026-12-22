@@ -62,6 +62,7 @@ Les 7 autres compteurs (eau glacée, vapeur, gaz…) et `kaggle.csv` sont écart
 
 Répartition par usage des 20 bâtiments : `Education` (7), `Office` (5), `Entertainment/public assembly` (3), `Lodging/residential` (3), `Public services` (2). Liste complète des identifiants : voir l'annexe.
 
+
 **Contexte retenu** (déduit des bâtiments et de leur consommation, notebook 04) : 
 `Contexte : campus universitaire.
 Chiffres à citer : 76,4 % du kWh en enseignement, hébergement et salles ouvertes au public.
@@ -83,7 +84,7 @@ L'exploration (`01-reconnaissance.ipynb`) confirme une série horaire continue d
 
 ## Annexe : identifiants des 20 bâtiments
 
- 
+
 ```
 building_id,site_id,primaryspaceusage,sqm
 Fox_assembly_Carlos,Fox,Entertainment/public assembly,6706.9
