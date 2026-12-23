@@ -2,6 +2,7 @@
  
 **Statut** : final
 **Date** : 08/12/2026 ·
+**Auteur(e)** : Rania
 **Preuves** : `monprojet/train.py` (`evaluer`, `baseline_veille`, `baseline_semaine`), `tests/test_evaluation.py`
  
 ## Contexte
@@ -30,7 +31,8 @@ Comparer des modèles n'a de sens que sur les mêmes lignes, avec la même métr
 | baseline_semaine | 12.49 | 26.19  | 10.20 |
  
 - **Critère d'acceptation** : le modèle retenu est accepté si sa MAE sur le test 2017 est inférieure ou égale à **90 %** de la MAE de la meilleure baseline, sur les lignes évaluables communes des 20 bâtiments du site Fox.
-- Justification du 90 % : [à remplir : écart observé entre la meilleure baseline et le meilleur modèle sur la validation, et pourquoi ce seuil est ambitieux mais atteignable].
+
+- Justification du 90 % : sur la validation, le meilleur modèle (LightGBM global, 7,91 %) atteint 77,6 % de la MAE de la meilleure baseline (10,20 %), soit un gain de 22 % (ADR 005). Ridge atteint 92 % et ne passerait pas le seuil. Le seuil de 90 % exige donc un gain réel, que seul un modèle non linéaire atteint, tout en laissant de la marge pour la dérive 2016 → 2017.
  
 ### MAE en % par bâtiment — baseline semaine
 
@@ -62,4 +64,3 @@ Comparer des modèles n'a de sens que sur les mêmes lignes, avec la même métr
 - (+) Comparaison équitable : un modèle ne peut pas gagner en évaluant des lignes plus faciles.
 - (+) Le seuil est fixé avant de regarder 2017.
 - (−) La MAE globale reste dominée par les gros bâtiments : toujours lire aussi la MAE en % et la MAE par bâtiment.
-- (−) - Justification du 90 % : seuil fixé comme objectif d'amélioration par rapport à la meilleure baseline. Il impose une réduction d'au moins 10 % de la MAE. Son caractère atteignable devra être vérifié à partir des résultats des modèles sur la validation, avant toute évaluation finale sur le test 2017.

@@ -4,7 +4,7 @@ Application de prévision horaire de la consommation électrique du lendemain, a
 
 Projet du cours **Développement et déploiement d'applications intelligentes** 
 
-**Groupe :** 2
+**Groupe :** 4
 
 ## Objectif
 

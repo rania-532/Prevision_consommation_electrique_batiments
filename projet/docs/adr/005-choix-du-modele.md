@@ -46,6 +46,28 @@ MAE en % sur la validation des 3 bâtiments à fort changement 2016 → 2017 :
 - Global ou par bâtiment : le modèle global gagne sur l'ensemble (7,91 % contre 8,56 % à 9,59 %), mais le modèle par bâtiment est meilleur pour `Fox_education_Kendrick` (31,05 % contre 34,31 %). Pistes si on veut aller plus loin : un modèle dédié pour ce seul bâtiment.
 - Ces 3 bâtiments restent nettement moins bien prévus que la moyenne (15 à 34 % contre 7,91 %) : le résultat global cache de gros écarts entre bâtiments.
 
+
+## Résultat final sur le test 2017
+
+Évaluation unique (`python -m monprojet.train --test`), modèles entraînés sur 2016 entier, mêmes lignes pour tous.
+
+| Prévision | MAE (kWh) | RMSE (kWh) | MAE (%) |
+|---|---|---|---|
+| baseline_veille | 12.31 |  23.61 | 10.08 |
+| baseline_semaine |10.65 | 20.60 | 8.72 |
+| ridge | 9.87 |  17.20 |  8.08 |
+| lightgbm | 8.28   | 15.24 |6.78|
+| lightgbm_meteo | 8.31 |15.19  | 6.80 |
+
+Critère de l'ADR 004 : MAE lightgbm / MAE de la meilleure baseline (baseline_semaine) = 8,28 / 10,65 = 77,7 %. Seuil : 90 %.
+**Verdict : accepté.** Le modèle réduit de 22,3 % la MAE de la meilleure baseline sur 2017.
+
+Lecture :
+- Le rapport (77,7 %) est quasi identique à celui de la validation (77,6 %) : le gain ne dépend pas de la période choisie pour régler le modèle.
+- Les MAE en % sont plus basses sur 2017 que sur la validation (lightgbm 6,78 % contre 7,91 %), mais les baselines aussi (8,72 % contre 10,20 %) : l'année 2017 est globalement plus facile à prévoir que octobre à décembre 2016, et la comparaison pertinente est le rapport, pas la valeur absolue.
+- Ridge (9,87 / 10,65 = 92,7 %) ne passe pas le seuil, ce qui confirme que la non-linéarité est nécessaire.
+- La météo n'apporte rien : 6,80 % avec contre 6,78 % sans, comme sur la validation. Le choix du modèle sans météo est confirmé sur des données jamais vues.
+
 ## Conséquences
 
 - (+) Modèle sauvegardé dans `models/lightgbm.joblib` (hors Git, versionné avec DVC).
