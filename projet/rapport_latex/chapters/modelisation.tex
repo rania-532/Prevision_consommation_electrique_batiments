@@ -1,0 +1,10 @@
+\chapter{Approche de Machine Learning}
+\section{Protocole expérimental}
+Le découpage est chronologique : entraînement du 1er janvier au 30 septembre 2016, validation du 1er octobre au 31 décembre 2016, puis test final sur 2017. Les choix de modèle sont arrêtés sur la validation. Le test 2017 est exécuté une seule fois ; le modèle final est ensuite entraîné sur 2016 entier.
+\section{Références et modèles}
+Deux baselines sont utilisées. \texttt{baseline\_veille} prend \texttt{lag\_24} et se replie sur \texttt{lag\_48} lorsqu'il n'est pas connu. \texttt{baseline\_semaine} utilise \texttt{lag\_168}. Le modèle Ridge est une régression linéaire régularisée avec encodage catégoriel et standardisation. LightGBM est un modèle d'arbres de gradient boosting paramétré avec 400 estimateurs, un taux d'apprentissage de 0,05 et 31 feuilles. Trois variantes sont comparées : Ridge, LightGBM sans météo et LightGBM avec météo mesurée. Une stratégie par bâtiment est également étudiée.
+\section{Métriques et critère}
+La MAE en kWh est la métrique principale. La RMSE pénalise davantage les grands écarts et la MAE relative à la moyenne compare des bâtiments de tailles différentes. Le critère d'acceptation exige une MAE du modèle retenu inférieure ou égale à 90\,\% de celle de la meilleure baseline sur le test 2017.
+\section{Choix du modèle}
+LightGBM global sans météo est retenu. Il capture les non-linéarités sans dépendre d'une météo future indisponible. L'écart entre LightGBM sans météo et avec météo est faible, et le modèle plus simple est privilégié.
+\begin{table}[H]\centering\caption{Variables principales par famille de modèles}\label{tab:variables}\begin{tabularx}{\textwidth}{lX}\toprule Modèle & Variables \\ \midrule Ridge & bâtiment, calendrier et \texttt{lag\_48}, \texttt{lag\_168}, \texttt{lag\_336} \\ LightGBM & Ridge + surface + \texttt{lag\_24} quand disponible \\ LightGBM + météo & LightGBM + température, nuages, point de rosée, précipitation, pression et vent \\ \bottomrule\end{tabularx}\end{table}

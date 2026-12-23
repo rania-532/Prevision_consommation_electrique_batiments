@@ -1,0 +1,11 @@
+\chapter{Interface utilisateur et limites actuelles}
+\section{Fonctionnalités effectivement présentes}
+L'interface Streamlit propose une sélection de bâtiment, un mode « une journée » ou « une semaine », une date dans 2017 et un percentile définissant le seuil de consommation élevée. Elle affiche l'énergie prévue, le pic prévu, le nombre d'heures au-dessus du seuil et une MAE lorsque le réel est disponible.
+Les onglets sont « Prévision », « Écarts prévu / réel » et « Données » ; le profil horaire est ajouté pour plusieurs jours. Les graphiques sont construits avec Altair : courbe prévu/réel, barres d'écarts et carte de chaleur. Un téléchargement CSV est disponible. Un avertissement signale les trois bâtiments connus pour leur dérive.
+\placeholderfigure{Page d'accueil}{Ajouter une capture de la page d'accueil Streamlit après lancement de l'API et de l'interface.}
+\placeholderfigure{Tableau de bord}{Ajouter une capture avec les indicateurs, la sélection du bâtiment et les onglets.}
+\placeholderfigure{Formulaire de prédiction}{Ajouter une capture de la barre latérale : bâtiment, période, date et percentile.}
+\placeholderfigure{Résultat d'une prédiction}{Ajouter une capture de la courbe prévu/réel et des heures à surveiller.}
+\section{Limites techniques et fonctionnelles}
+Le système est démonstratif et limité aux journées de 2017 présentes dans les données. La météo du jour prévu est mesurée et non prévue. Un seul site et un seul climat sont couverts. Les seuils de nettoyage sont calibrés pour Fox. Le système ne commande aucun équipement et ne garantit pas une prédiction exacte.
+Les dossiers de données et de modèles sont externalisés avec DVC. Sans `dvc pull`, l'application ne peut pas charger le parquet et le modèle. La sécurité applicative n'est pas finalisée dans le dépôt audité.

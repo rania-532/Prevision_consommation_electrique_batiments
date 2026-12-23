@@ -1,0 +1,14 @@
+\chapter{Données et préparation}
+\section{Source et périmètre}
+La source est le \emph{Building Data Genome Project 2} (BDG2), publié dans \emph{Scientific Data} et distribué sous licence CC BY-SA 4.0. Les notebooks indiquent une série horaire du 1er janvier 2016 au 31 décembre 2017, soit 731 jours de 24 heures et 17\,544 heures. Le site Fox a été préféré à Bull après comparaison de critères de complétude, de zéros, de météo et de diversité des usages. Vingt bâtiments ont ensuite été tirés avec la graine 42.
+
+Le jeu préparé est stocké dans \texttt{data/processed/bdg2\_elec\_clean.parquet} et comporte, d'après la documentation, 350\,880 lignes. Les dossiers \texttt{data/} et \texttt{models/} sont absents du dossier local audité mais sont prévus dans DVC ; ils doivent être récupérés par \texttt{dvc pull}.
+\begin{table}[H]\centering\caption{Périmètre documenté du jeu préparé}\label{tab:donnees}\begin{tabularx}{\textwidth}{lX}\toprule Élément & Valeur documentée \\ \midrule Source & Building Data Genome Project 2 \\ Site & Fox \\ Bâtiments & 20, graine 42 \\ Période & 2016--2017, 17\,544 heures par bâtiment \\ Format & Parquet, format long : un bâtiment à une heure \\ Cible & \texttt{kwh}, avec \texttt{kwh\_raw} pour la traçabilité \\ Marqueur & \texttt{kwh\_imputed} indique une interpolation \\ \bottomrule\end{tabularx}\end{table}
+\section{Nettoyage de l'électricité}
+Le nettoyage suit une logique en quatre temps : détecter, observer, décider, corriger. Les valeurs négatives, les zéros et les plateaux figés sont masqués. Les aberrants sont détectés par un écart robuste à une médiane glissante, avec un seuil de 15 fois la MAD, mais ils ne sont pas retirés par défaut afin de préserver les pics potentiellement réels.
+
+Les trous de trois heures ou moins sont interpolés et marqués. Les trous plus longs restent manquants. La documentation rapporte 400 valeurs interpolées et 0,12\,\% de valeurs `kwh` encore manquantes. Les lignes où `kwh` est manquant ou interpolé sont exclues de l'évaluation, sur les mêmes lignes pour tous les modèles.
+\section{Nettoyage de la météo}
+Les variables météo sont filtrées sur Fox. Les plages physiques sont contrôlées, les précipitations codées -1 sont interprétées comme une trace, et les petits trous sont interpolés sur six heures sauf pour la direction du vent. `precipDepth6HR` est écartée en raison de son taux de valeurs manquantes supérieur à 40\,\%. La météo est mesurée et non prévue : son utilisation doit donc être interprétée comme optimiste pour une exploitation opérationnelle.
+\section{Contrôles de qualité}
+Les tests vérifient l'index horaire, l'absence de doublons, la non-négativité après nettoyage, le marquage des valeurs interpolées et la disponibilité des retards. Le test sur le parquet traité est conditionnel à la présence du fichier, ce qui explique qu'il soit ignoré si DVC n'a pas restauré les données.
