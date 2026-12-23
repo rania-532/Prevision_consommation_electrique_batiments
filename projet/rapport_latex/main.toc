@@ -1,0 +1,41 @@
+\babel@toc {french}{}\relax 
+\contentsline {chapter}{\numberline {1}Introduction générale}{1}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Démarche du rapport}{1}{section.1.1}%
+\contentsline {section}{\numberline {1.2}Organisation}{1}{section.1.2}%
+\contentsline {chapter}{\numberline {2}Contexte, problématique et objectifs}{2}{chapter.2}%
+\contentsline {section}{\numberline {2.1}Contexte d'usage}{2}{section.2.1}%
+\contentsline {section}{\numberline {2.2}Problématique}{2}{section.2.2}%
+\contentsline {section}{\numberline {2.3}Objectifs}{2}{section.2.3}%
+\contentsline {chapter}{\numberline {3}Données et préparation}{4}{chapter.3}%
+\contentsline {section}{\numberline {3.1}Source et périmètre}{4}{section.3.1}%
+\contentsline {section}{\numberline {3.2}Nettoyage de l'électricité}{4}{section.3.2}%
+\contentsline {section}{\numberline {3.3}Nettoyage de la météo}{5}{section.3.3}%
+\contentsline {section}{\numberline {3.4}Contrôles de qualité}{5}{section.3.4}%
+\contentsline {chapter}{\numberline {4}Analyse exploratoire et feature engineering}{6}{chapter.4}%
+\contentsline {section}{\numberline {4.1}Régularités observées}{6}{section.4.1}%
+\contentsline {section}{\numberline {4.2}Retards disponibles à 11 heures}{6}{section.4.2}%
+\contentsline {section}{\numberline {4.3}Variables créées}{7}{section.4.3}%
+\contentsline {section}{\numberline {4.4}Stabilité interannuelle}{7}{section.4.4}%
+\contentsline {chapter}{\numberline {5}Architecture et conception de la solution}{8}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Vue d'ensemble}{8}{section.5.1}%
+\contentsline {section}{\numberline {5.2}API}{8}{section.5.2}%
+\contentsline {section}{\numberline {5.3}Exploitation et reproductibilité}{8}{section.5.3}%
+\contentsline {section}{\numberline {5.4}Tests}{9}{section.5.4}%
+\contentsline {chapter}{\numberline {6}Approche de Machine Learning}{10}{chapter.6}%
+\contentsline {section}{\numberline {6.1}Protocole expérimental}{10}{section.6.1}%
+\contentsline {section}{\numberline {6.2}Références et modèles}{10}{section.6.2}%
+\contentsline {section}{\numberline {6.3}Métriques et critère}{10}{section.6.3}%
+\contentsline {section}{\numberline {6.4}Choix du modèle}{10}{section.6.4}%
+\contentsline {chapter}{\numberline {7}Résultats expérimentaux et interprétation}{12}{chapter.7}%
+\contentsline {section}{\numberline {7.1}Validation sur la fin de 2016}{12}{section.7.1}%
+\contentsline {section}{\numberline {7.2}Test final sur 2017}{12}{section.7.2}%
+\contentsline {section}{\numberline {7.3}Interprétation}{13}{section.7.3}%
+\contentsline {chapter}{\numberline {8}Interface utilisateur et limites actuelles}{14}{chapter.8}%
+\contentsline {section}{\numberline {8.1}Fonctionnalités effectivement présentes}{14}{section.8.1}%
+\contentsline {section}{\numberline {8.2}Limites techniques et fonctionnelles}{15}{section.8.2}%
+\contentsline {chapter}{\numberline {9}Travaux restants et perspectives}{16}{chapter.9}%
+\contentsline {section}{\numberline {9.1}Module RAG --- fonctionnalité non implémentée}{16}{section.9.1}%
+\contentsline {section}{\numberline {9.2}Sécurité --- fonctionnalité non finalisée}{17}{section.9.2}%
+\contentsline {section}{\numberline {9.3}Autres perspectives}{17}{section.9.3}%
+\contentsline {chapter}{\numberline {10}Conclusion générale}{18}{chapter.10}%
+\contentsline {chapter}{\numberline {A}Informations à compléter et liste des captures}{19}{appendix.A}%

@@ -1,0 +1,10 @@
+\chapter{Contexte, problématique et objectifs}
+\section{Contexte d'usage}
+Le périmètre Fox comprend vingt bâtiments couvrant cinq usages : enseignement, hébergement ou résidentiel, services publics, bureaux et lieux de rassemblement ou de loisirs. L'analyse des profils conduit à l'interpréter comme un campus universitaire : les usages enseignement, hébergement et lieux ouverts au public représentent 76,4\,\% du kWh dans l'exploration documentée, tandis que les résidences montrent une occupation plus continue et un creux de fin d'année.
+
+L'utilisateur cible est le responsable énergétique. Il sélectionne un bâtiment, une période de démonstration et observe la consommation prévue, les pics et les écarts au réel. L'application fournit des indicateurs mais laisse la décision à l'utilisateur.
+\section{Problématique}
+Comment exploiter l'historique de consommation d'un ensemble hétérogène de bâtiments pour produire une prévision horaire du lendemain sans fuite de données, tout en rendant le résultat lisible et testable ?
+\section{Objectifs}
+\begin{enumerate}\item sélectionner un périmètre réel et reproductible ;\item nettoyer l'électricité et la météo en conservant la traçabilité ;\item analyser les rythmes temporels, la dérive interannuelle et l'information disponible à 11 h ;\item construire des features calendaires et des retards utilisables ;\item comparer des baselines à Ridge et LightGBM avec un protocole chronologique ;\item exposer la prévision par une API et une interface interactive ;\item automatiser les contrôles par pytest et préparer l'exécution par Docker, DVC et CI.\end{enumerate}
+Le RAG dédié à l'efficacité énergétique et le volet sécurité sont hors du périmètre réalisé de cette V1. Ils sont décrits comme évolutions cibles au chapitre 9.

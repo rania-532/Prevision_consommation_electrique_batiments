@@ -1,0 +1,11 @@
+\chapter{Résultats expérimentaux et interprétation}
+\section{Validation sur la fin de 2016}
+Les résultats ci-dessous sont reproduits de l'ADR 005 ; ils ne constituent pas une nouvelle exécution.
+\begin{table}[H]\centering\caption{Résultats de validation, octobre--décembre 2016}\label{tab:validation}\begin{tabular}{lrrr}\toprule Prévision & MAE (kWh) & RMSE (kWh) & MAE (\%) \\ \midrule Baseline veille & 13,25 & 25,45 & 10,82 \\ Baseline semaine & 12,49 & 26,19 & 10,20 \\ Ridge & 11,50 & 21,04 & 9,39 \\ LightGBM & 9,69 & 18,93 & 7,91 \\ LightGBM + météo & 9,76 & 18,59 & 7,97 \\ LightGBM par bâtiment + météo & 10,48 & 21,33 & 8,56 \\ \bottomrule\end{tabular}\end{table}
+LightGBM global réduit la MAE relative de 22\,\% par rapport à la meilleure baseline de validation. La météo mesurée n'améliore pas la MAE relative. Le modèle global est préférable à la stratégie par bâtiment sur l'ensemble.
+\section{Test final sur 2017}
+\begin{table}[H]\centering\caption{Résultats finaux documentés sur 2017}\label{tab:test}\begin{tabular}{lrrr}\toprule Prévision & MAE (kWh) & RMSE (kWh) & MAE (\%) \\ \midrule Baseline veille & 12,31 & 23,61 & 10,08 \\ Baseline semaine & 10,65 & 20,60 & 8,72 \\ Ridge & 9,87 & 17,20 & 8,08 \\ LightGBM & 8,28 & 15,24 & 6,78 \\ LightGBM + météo & 8,31 & 15,19 & 6,80 \\ \bottomrule\end{tabular}\end{table}
+Le rapport entre la MAE LightGBM et celle de la meilleure baseline est $8,28/10,65 = 77,7\,\%$, inférieur au seuil de 90\,\%. Le critère documenté est donc accepté. Cela ne signifie pas que chaque bâtiment est prédit avec la même qualité : les bâtiments en dérive restent des points de vigilance.
+\section{Interprétation}
+La comparaison porte sur les mêmes lignes non manquantes et non interpolées. Les performances en 2017 sont meilleures que sur la validation, mais les baselines progressent aussi ; le rapport entre modèles est plus informatif que la seule MAE absolue. La météo mesurée ne représente pas encore une configuration opérationnelle réaliste.
+\placeholderfigure{Tableau ou graphique de résultats}{Insérer ici un graphique exporté comparant MAE et RMSE, ainsi qu'un graphique d'erreur par bâtiment si disponible.}

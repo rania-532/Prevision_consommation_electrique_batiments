@@ -1,0 +1,12 @@
+\chapter{Architecture et conception de la solution}
+\section{Vue d'ensemble}
+L'architecture sépare interface, API et logique de prédiction :
+\begin{center}\fbox{\parbox{0.88\textwidth}{\centering Streamlit \quad $\longrightarrow$ HTTP \quad FastAPI \quad $\longrightarrow$ `predict.py` / modèle LightGBM / données préparées}}\end{center}
+La configuration est centralisée dans `monprojet/config.py`. `data.py` assemble et enrichit le jeu, `train.py` entraîne et évalue, `predict.py` charge l'artefact et génère 24 points horaires, `api/main.py` expose les routes et `ui/app.py` présente les résultats.
+\section{API}
+FastAPI expose les routes \texttt{GET /health}, \texttt{GET /batiments} et \texttt{GET /prevision/\{batiment\}?jour=AAAA-MM-JJ}. Les réponses sont validées par les modèles Pydantic \texttt{Point} et \texttt{Prevision}. Un bâtiment inconnu renvoie 404 et une journée indisponible renvoie 422. Le modèle et les données sont mis en cache par \texttt{lru\_cache(maxsize=1)}.
+\section{Exploitation et reproductibilité}
+Les dépendances sont épinglées dans `requirements.txt` pour Python 3.11. Docker Compose sépare API et UI, expose les ports 8000 et 8501 et monte `data/` et `models/` en lecture seule. DVC versionne les contenus lourds. Le workflow prévoit pytest, Ruff et la construction Docker dans GitHub Actions.
+\section{Tests}
+Les tests couvrent MAE, NaN, baselines, retards, découpage chronologique, entraînement de Ridge et LightGBM et contrats HTTP de l'API. L'API peut être testée sans modèle réel grâce au remplacement contrôlé de la fonction de prédiction.
+\placeholderfigure{Schéma d'architecture final}{Insérer ici un schéma exporté montrant les flux entre Streamlit, FastAPI, données et modèle.}

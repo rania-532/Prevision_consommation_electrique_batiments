@@ -1,0 +1,13 @@
+\chapter{Analyse exploratoire et feature engineering}
+\section{Régularités observées}
+L'exploration montre un profil journalier marqué, avec un creux nocturne et un pic souvent situé entre 12 h et 15 h. Les usages se distinguent par leur comportement hebdomadaire : le week-end est plus faible pour les bureaux et les lieux ouverts au public, alors que l'hébergement conserve une activité élevée. La saisonnalité diffère également entre enseignement et hébergement.
+
+Les bâtiments ont des surfaces comprises entre 898 et 51\,395 m$^2$, tandis que les intensités horaires sont plus comparables. Cette hétérogénéité justifie une erreur en kWh accompagnée d'une erreur relative, ainsi qu'un modèle global incluant identité et surface.
+\section{Retards disponibles à 11 heures}
+Pour une cible à l'heure $h$ du lendemain, un retard $L$ est utilisable à 11 h si $L \geq 25+h-11$. \texttt{lag\_24} n'est disponible que pour les heures 0 à 10, tandis que 48, 168 et 336 heures couvrent l'ensemble des 24 heures.
+\begin{table}[H]\centering\caption{Disponibilité des retards pour une production à 11 h}\label{tab:lags}\begin{tabular}{lcc}\toprule Retard & Heures disponibles & Autocorrélation moyenne \\ \midrule 24 h & 0--10, soit 11 heures & 0,77 \\ 48 h & 0--23 & 0,63 \\ 168 h & 0--23 & 0,78 \\ 336 h & 0--23 & 0,73 \\ \bottomrule\end{tabular}\end{table}
+\section{Variables créées}
+Les variables temporelles comprennent l'année, le mois, le jour de la semaine, l'heure, le week-end et le jour férié du calendrier fédéral américain. Les retards sont construits par bâtiment et ordonnés temporellement. Ridge utilise le bâtiment, le calendrier et les retards toujours disponibles. LightGBM utilise en plus \texttt{sqm} et peut accepter le \texttt{NaN} structurel de \texttt{lag\_24}. Une variante ajoute les sept variables météo retenues.
+\section{Stabilité interannuelle}
+La comparaison 2016--2017 indique un ratio médian proche de 1,00, mais trois bâtiments changent fortement de niveau : Fox\_assembly\_Lakeisha (+33\,\%), Fox\_office\_Berniece (+29\,\%) et Fox\_education\_Kendrick (+26\,\%). Ils doivent être suivis séparément.
+\placeholderfigure{Graphiques exploratoires}{Insérer ici les profils journaliers, hebdomadaires, saisonniers et les visualisations d'autocorrélation exportées depuis les notebooks 03 et 04.}

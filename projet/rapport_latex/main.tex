@@ -1,0 +1,32 @@
+\documentclass[12pt,a4paper,oneside]{report}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{geometry}
+\geometry{margin=2.5cm,headheight=15pt}
+\usepackage{microtype,graphicx,xcolor,booktabs,tabularx,array,longtable,enumitem,float,listings,fancyhdr,caption,hyperref}
+\definecolor{bleu}{HTML}{1F4E79}
+\definecolor{bleuclair}{HTML}{EAF2F8}
+\definecolor{gris}{HTML}{F3F4F6}
+\hypersetup{colorlinks=true,linkcolor=bleu,urlcolor=bleu,citecolor=bleu}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\pagestyle{fancy}\fancyhf{}\fancyhead[L]{Prévision de la consommation électrique des bâtiments}\fancyhead[R]{Rapport académique V1}\fancyfoot[C]{\thepage}
+\lstset{basicstyle=\ttfamily\small,breaklines=true,backgroundcolor=\color{gris},frame=single,rulecolor=\color{bleu!30},columns=fullflexible}
+\newcommand{\placeholderfigure}[2]{\begin{figure}[H]\centering\fcolorbox{bleu!60}{bleuclair}{\begin{minipage}[c][4.2cm][c]{0.88\textwidth}\centering\textbf{Emplacement réservé --- #1}\\[6pt]\small #2\\[6pt]\footnotesize À remplacer par une image réelle avant la version finale.\end{minipage}}\caption{#1}\end{figure}}
+\newcommand{\missing}[1]{\textcolor{red!70!black}{[À compléter : #1]}}
+\begin{document}
+\begin{titlepage}\centering\vspace*{1cm}{\large Projet académique de Data Science et Machine Learning\par}\vspace{1.4cm}{\color{bleu}\rule{\textwidth}{1.2pt}\par}\vspace{0.5cm}{\Huge\bfseries Prévision de la consommation électrique des bâtiments\par}\vspace{0.4cm}{\Large Rapport académique de projet --- Version 1\par}\vspace{0.5cm}{\color{bleu}\rule{\textwidth}{1.2pt}\par}\vfill
+\begin{tabular}{rl}\textbf{Membres de l'équipe :} & Rania BIKIKRE\\& Imane NADIF\\& Farah OTARID\\& Aymane MAHBOUB\\& Amine ERRADHA\\[0.5cm]\textbf{Encadrant :} & Monsieur Fouad AGRAMELAL\\[0.5cm]\textbf{Année universitaire :} & \missing{année universitaire}\end{tabular}\vfill{\large Rapport préparé à partir de l'état vérifiable du dépôt du projet\par}\end{titlepage}
+\pagenumbering{roman}
+\chapter*{Remerciements} Nous remercions Monsieur Fouad AGRAMELAL pour son encadrement et ses orientations. Nous remercions également les membres de l'équipe pour le travail réalisé autour de l'exploration des données, de la préparation du jeu d'apprentissage, de la modélisation et de l'intégration applicative. Ce rapport constitue une première version académique fidèle à l'état du projet. Les éléments non encore développés, notamment le module RAG et le volet sécurité, sont volontairement présentés comme des travaux futurs.
+\chapter*{Résumé} Ce projet porte sur la conception d'une application d'aide à la décision capable de prévoir, heure par heure, la consommation électrique du lendemain pour des bâtiments du site Fox du Building Data Genome Project 2. Le dépôt met en œuvre une chaîne comprenant la sélection d'un périmètre de 20 bâtiments, le nettoyage de mesures horaires, la création de variables calendaires et de retards, l'évaluation chronologique de modèles et l'intégration du modèle retenu dans une API FastAPI consommée par une interface Streamlit.
+
+La préparation exclut les valeurs non évaluables et marque les valeurs interpolées. Les modèles sont comparés aux baselines sur les mêmes lignes, avec la MAE, la RMSE et la MAE relative. LightGBM global sans météo est retenu : sa MAE de validation est de 9,69 kWh, soit 7,91\,\% de la consommation moyenne, et sa MAE sur le test 2017 est de 8,28 kWh, soit 6,78\,\%. Ces résultats sont ceux documentés dans les ADR du dépôt. L'application est une aide à la décision : elle ne pilote aucun équipement.
+
+\textbf{Mots-clés :} consommation électrique, séries temporelles, bâtiment, BDG2, nettoyage, feature engineering, LightGBM, FastAPI, Streamlit.
+\tableofcontents\listoffigures\listoftables\clearpage\pagenumbering{arabic}
+\include{chapters/introduction}\include{chapters/contexte_objectifs}\include{chapters/donnees_preparation}\include{chapters/exploration_features}\include{chapters/architecture}\include{chapters/modelisation}\include{chapters/resultats}\include{chapters/interface_limites}\include{chapters/travaux_futurs}\include{chapters/conclusion}
+\appendix\chapter{Informations à compléter et liste des captures}\begin{itemize}\item Année universitaire et, si nécessaire, établissement et formation.\item Numéro de version du rapport et date de soutenance.\item Captures de la page d'accueil, du tableau de bord, du formulaire de prédiction et du résultat d'une prédiction.\item Export des graphiques exploratoires si les visualisations originales doivent apparaître.\item Résultats d'exécution complémentaires si une nouvelle campagne expérimentale est menée.\end{itemize}
+\nocite{*}\bibliographystyle{plain}\bibliography{references}\end{document}

@@ -1,0 +1,14 @@
+\chapter{Travaux restants et perspectives}
+\section{Module RAG --- fonctionnalité non implémentée}
+Un module Retrieval-Augmented Generation est prévu pour une évolution orientée efficacité énergétique. Il pourrait récupérer des guides, procédures ou recommandations, puis fournir des réponses contextualisées en complément des prévisions, sans transformer l'application en système de pilotage.
+Dans l'état actuel, aucun index, corpus, chaîne de récupération, modèle génératif ni route d'API RAG n'est présent. Le RAG ne doit donc pas être présenté comme opérationnel.
+\subsection*{Documentation à ajouter après réalisation}
+\begin{itemize}\item sources, licence et mise à jour du corpus ;\item découpage, embeddings, index et moteur de recherche ;\item modèle génératif, prompts et citations ;\item mesures de qualité, latence et coût ;\item capture de l'interface et exemple de réponse validée.\end{itemize}
+\placeholderfigure{Démonstration RAG future}{Réserver ici une capture de la question, des passages récupérés et de la réponse citée après implémentation.}
+\section{Sécurité --- fonctionnalité non finalisée}
+Le volet sécurité doit être développé ultérieurement. Il devra couvrir la gestion des secrets, la validation des entrées, le contrôle d'accès, les journaux, les dépendances, l'isolation des conteneurs et les risques liés au chargement d'artefacts `joblib`. `.env.example` montre des variables prévues mais ne constitue pas une implémentation.
+\subsection*{Documentation à ajouter après réalisation}
+\begin{itemize}\item modèle de menace et périmètre de confiance ;\item authentification et autorisation ;\item stockage et rotation des secrets ;\item contrôles d'entrée, limites de débit et journalisation ;\item résultats de tests de sécurité et captures.\end{itemize}
+\placeholderfigure{Architecture de sécurité future}{Réserver ici un schéma montrant authentification, API, secrets, journaux et services.}
+\section{Autres perspectives}
+Les perspectives comprennent la généralisation à d'autres sites, des prévisions météo réelles, une évaluation par saison, le suivi de dérive, des intervalles de prédiction, des modèles dédiés aux bâtiments atypiques et une validation en conditions opérationnelles.
