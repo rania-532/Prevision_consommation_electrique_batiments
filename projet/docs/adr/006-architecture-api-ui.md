@@ -2,7 +2,7 @@
 
 **Statut** : final
 
-**Date** : 11/12/2026 · **Auteur(e)** : [prénom]
+**Date** : 11/12/2026 · **Auteur(e)** : Imane
 
 **Preuves** : `monprojet/predict.py`, `monprojet/api/main.py`, `ui/app.py`, `docker-compose.yml`
 
