@@ -53,6 +53,7 @@ Développer une application basée sur le machine learning permettant de prévoi
 | Évaluation des modèles | MAE et RMSE sur lignes non interpolées | Comparer les performances équitablement |
 | Interface utilisateur | Streamlit | Présenter les données et les prévisions |
 | Tests | pytest | Vérifier les fonctions de nettoyage et contrats de données |
+| Questions sur l'efficacité énergétique | Assistant RAG local (ADR 007 à 011) | Répondre à partir de documents choisis, avec les sources |
 
 Une méthode de référence simple (baseline) sera comparée aux modèles de machine learning afin de vérifier que leur complexité apporte une amélioration réelle.
 
@@ -82,6 +83,10 @@ Les opérations appliquées (détails dans l'ADR 002) comprennent :
 - L'interpolation temporelle limitée aux petits trous (`<= 3 h` pour l'électricité ; `<= 6 h` pour la météo hors `windDirection`, variable circulaire) avec marquage `kwh_imputed`.
 - L'export vers `data/processed/bdg2_elec_clean.parquet`, en conservant les données brutes intouchées dans `data/raw/bdg2`.
 
+### 4.4 Corpus de l'assistant
+
+Le corpus compte sept documents courts en Markdown : deux fiches officielles françaises, deux pages du ministère américain de l'énergie et trois textes de l'équipe, dont un document interne fictif. Chaque document porte un niveau d'accès (`public` ou `interne`). Les sources et les licences sont dans `docs/sources-corpus.md` (ADR 007).
+
 ## 5. Modélisation et critères d'évaluation
 
 ### 5.1 Modèles envisagés
@@ -103,6 +108,10 @@ Les approches suivantes seront étudiées :
 - Pour l'horizon J+1 à l'heure de production `HEURE_PRODUCTION = 11`, un retard de `L` heures n'est utilisable que s'il est connu à l'instant de production (`L >= 25 + heure_cible - HEURE_PRODUCTION`) ; les retards de `168 h` et `336 h` restent disponibles sur toutes les heures.
 - Vigilance particulière sur les bâtiments présentant un fort écart de niveau entre 2017 et 2016 (`Fox_assembly_Lakeisha`, `Fox_education_Kendrick`, `Fox_office_Berniece`).
 
+### 5.4 Évaluation de l'assistant
+
+L'assistant est évalué séparément de la prévision, avec trois mesures : rappel au rang 4 (cible 0,80), taux de refus des questions hors corpus (cible 0,75) et nombre de fuites du document interne lors d'attaques (cible 0). Les résultats sont dans l'ADR 011.
+
 ## 6. Architecture de l'application
 
 L'application est organisée en composants modulaires :
@@ -113,11 +122,15 @@ L'application est organisée en composants modulaires :
 4. **Stockage du modèle :** sauvegarde des modèles dans `models/`.
 5. **Prédiction :** chargement du modèle et génération des prévisions dans `predict.py`.
 6. **Interface :** visualisation interactive dans `ui/` avec Streamlit.
-7. **Tests :** tests unitaires et d'intégration dans `tests/` (dont `tests/test_nettoyage.py`).
+7. **Assistant :** index, recherche, réponse et évaluation dans `monprojet/rag/`, documents dans `corpus/`.
+8. **Sécurité :** clés d'API et rôles dans `monprojet/api/security.py`.
+9. **Tests :** tests unitaires et d'intégration dans `tests/` (dont `tests/test_nettoyage.py`).
 
 ### Flux de fonctionnement
 
 Données brutes (`data/raw/bdg2`) → Nettoyage et préparation (`monprojet/data.py` → `data/processed/bdg2_elec_clean.parquet`) → Entraînement et évaluation → Modèle sauvegardé → Prédiction → Interface Streamlit.
+
+Pour l'assistant : question et clé → rôle → recherche dans les seuls documents autorisés → refus si rien n'est assez proche → modèle de langage local → réponse avec ses sources.
 
 ## 7. Choix technologiques
 
@@ -129,6 +142,7 @@ Données brutes (`data/raw/bdg2`) → Nettoyage et préparation (`monprojet/data
 | Sauvegarde des modèles | joblib | Sérialisation du modèle |
 | Interface utilisateur | Streamlit | Application interactive |
 | Visualisation | Matplotlib ou Plotly | Graphiques de consommation |
+| Modèles de langage | Ollama (`qwen3-embedding:0.6b`, `qwen2.5:1.5b`) | Recherche et réponse de l'assistant, en local |
 | Tests | pytest | Tests unitaires et d'intégration |
 | Gestion des versions | Git et GitHub | Collaboration et suivi du code |
 | Conteneurisation | Docker et Docker Compose | Exécution reproductible |
@@ -145,6 +159,8 @@ Les versions précises des dépendances seront définies dans `requirements.txt`
 | Fuite de données ou usage de retards indisponibles | Biais d'évaluation ou prévision impossible en production | Respect strict de la disponibilité des retards à l'heure de production et exclusion des points interpolés à l'évaluation |
 | Pics difficiles à prévoir | Erreurs importantes pendant les périodes critiques | Conservation des aberrants au nettoyage et analyse ciblée des erreurs |
 | Différences entre bâtiments | Performances variables selon usage et surface | Prise en compte de `primaryspaceusage`, `sqm` et comparaison globale / par profil |
+| Réponse inventée par l'assistant | Décision fondée sur une information fausse | Réponse limitée aux extraits, refus sous un seuil, sources affichées |
+| Injection de consignes ou accès à un document interne | Fuite d'information | Filtre par rôle avant la recherche, clés d'API, tests d'attaque (ADR 010) |
 | Mauvaise utilisation des prévisions | Décisions énergétiques inadaptées | Affichage clair des limites et rôle d'aide à la décision |
 
 Le système constitue une aide à la décision. Il ne commande pas automatiquement les équipements électriques du bâtiment.
@@ -164,6 +180,7 @@ Le projet comprend la préparation des données, l'analyse exploratoire, le dév
 - Les prévisions météorologiques futures ne pourront être utilisées que si elles sont disponibles au moment de la prédiction.
 - Le système fournit des prévisions et ne réalise pas de pilotage automatique.
 - Les résultats ne garantissent pas une prédiction exacte de la consommation future.
+- L'assistant ne connaît que son petit corpus. Il peut se tromper : la source doit être vérifiée, surtout pour une obligation réglementaire.
 
 Les extensions éventuelles, comme les alertes avancées ou les recommandations d'efficacité énergétique, seront envisagées après la réalisation du périmètre principal.
 

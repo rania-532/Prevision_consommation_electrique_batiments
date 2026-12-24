@@ -6,3 +6,6 @@ notebooks
 .git
 __pycache__
 .env
+corpus
+index
+rag_eval
