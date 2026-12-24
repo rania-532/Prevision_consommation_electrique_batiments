@@ -1,0 +1,14 @@
+{"question": "Combien d'années faut-il garder les données mensuelles enregistrées par la GTB ?", "fichier_attendu": "gtb_service_public.md"}
+{"question": "Qui peut réaliser les vérifications régulières de la gestion technique du bâtiment ?", "fichier_attendu": "gtb_service_public.md"}
+{"question": "Que risque un commerce qui laisse ses portes ouvertes alors que le chauffage fonctionne ?", "fichier_attendu": "gtb_service_public.md"}
+{"question": "Un immeuble avec une climatisation de 150 kW doit avoir une GTB avant quelle date ?", "fichier_attendu": "gtb_echeances.md"}
+{"question": "De combien un immeuble de bureaux doit-il baisser sa consommation d'ici 2040 ?", "fichier_attendu": "eco_energie_tertiaire.md"}
+{"question": "Quelle est la date limite annuelle pour déclarer ses consommations sur OPERAT ?", "fichier_attendu": "eco_energie_tertiaire.md"}
+{"question": "Les lieux de culte sont-ils concernés par l'obligation de réduire leur consommation ?", "fichier_attendu": "eco_energie_tertiaire.md"}
+{"question": "Quelle amende pour une société qui ne remet pas son programme d'actions au préfet ?", "fichier_attendu": "eco_energie_tertiaire.md"}
+{"question": "Comment réduire la part de la facture liée à la puissance maximale appelée ?", "fichier_attendu": "doe_demand_flexibility.md"}
+{"question": "À quoi sert de stocker du froid ou de la chaleur pendant les heures creuses ?", "fichier_attendu": "doe_demand_flexibility.md"}
+{"question": "Quel document aide à diagnostiquer un compteur électrique qui ne communique plus ?", "fichier_attendu": "doe_metering.md"}
+{"question": "À quelle heure la prévision du lendemain est-elle calculée ?", "fichier_attendu": "notice_application.md"}
+{"question": "Pourquoi les pics lors de spectacles sont-ils mal anticipés par l'application ?", "fichier_attendu": "notice_application.md"}
+{"question": "Que doit faire le gestionnaire quand un pic est annoncé pour demain ?", "fichier_attendu": "procedures_internes.md", "role": "gestionnaire"}

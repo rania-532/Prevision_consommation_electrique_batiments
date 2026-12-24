@@ -40,6 +40,9 @@ idna==3.22
 httpx==0.29.0
 httpcore==1.0.9
 
+# --- Configuration (fichier .env) ---
+python-dotenv==1.2.4
+
 # --- Interface Streamlit ---
 streamlit==1.68.0
 altair==6.4.0

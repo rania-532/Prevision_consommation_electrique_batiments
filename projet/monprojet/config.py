@@ -1,4 +1,9 @@
+import os
 from pathlib import Path
+
+from dotenv import load_dotenv
+
+load_dotenv()
  
 # Chemins du projet (ROOT_DIR = racine du dépôt)
 ROOT_DIR: Path = Path(__file__).resolve().parents[1]
@@ -8,6 +13,9 @@ INTERIM_DIR: Path = DATA_DIR / "interim"
 PROCESSED_DIR: Path = DATA_DIR / "processed"
 MODELS_DIR: Path = ROOT_DIR / "models"
 MODELE_PATH: Path = MODELS_DIR / "lightgbm.joblib"
+CORPUS_DIR: Path = ROOT_DIR / "corpus"
+INDEX_DIR: Path = ROOT_DIR / "index"
+RAG_EVAL_DIR: Path = ROOT_DIR / "rag_eval"
  
 # Périmètre retenu après les notebooks 02 et 03 (ADR 001)
 SITE: str | None = "Fox"
@@ -74,3 +82,18 @@ METEO_COLS: list[str] = [
     "windDirection",
     "windSpeed",
 ]
+
+# Assistant RAG (ADR 007 à 011)
+OLLAMA_URL: str = os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")
+MODELE_EMBEDDING: str = "qwen3-embedding:0.6b"
+MODELE_LLM: str = "qwen2.5:1.5b"
+TAILLE_MORCEAU: int = 800
+TOP_K: int = 4
+SCORE_MIN: float = 0.40
+QUESTION_MAX: int = 500
+ACCES_VALIDES: set[str] = {"public", "interne"}
+ROLES_ACCES: dict[str, list[str]] = {
+    "lecteur": ["public"],
+    "gestionnaire": ["public", "interne"],
+    "admin": ["public", "interne"],
+}

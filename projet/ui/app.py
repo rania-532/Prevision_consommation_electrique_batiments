@@ -55,17 +55,22 @@ st.markdown("""
 
 
 @st.cache_data(ttl=600, show_spinner=False)
-def lister_batiments(api_url: str) -> list[str]:
-    r = requests.get(f"{api_url}/batiments", timeout=10)
+def lister_batiments(api_url: str, cle: str) -> list[str]:
+    r = requests.get(
+        f"{api_url}/batiments",
+        headers={"X-API-Key": cle},
+        timeout=10
+    )
     r.raise_for_status()
     return r.json()
 
 
 @st.cache_data(ttl=600, show_spinner=False)
-def charger_jour(api_url: str, batiment: str, jour: str) -> pd.DataFrame:
+def charger_jour(api_url: str, cle: str, batiment: str, jour: str) -> pd.DataFrame:
     r = requests.get(
         f"{api_url}/prevision/{batiment}",
         params={"jour": jour},
+        headers={"X-API-Key": cle},
         timeout=30
     )
     if not r.ok:
@@ -75,6 +80,18 @@ def charger_jour(api_url: str, batiment: str, jour: str) -> pd.DataFrame:
     df["timestamp"] = pd.to_datetime(df["timestamp"])
     df["reel_kwh"] = pd.to_numeric(df["reel_kwh"], errors="coerce")
     return df
+
+
+def demander(api_url: str, cle: str, corps: dict) -> dict:
+    r = requests.post(
+        f"{api_url}/assistant",
+        json=corps,
+        headers={"X-API-Key": cle},
+        timeout=200
+    )
+    if not r.ok:
+        raise ValueError(r.json().get("detail", "Erreur de l'API"))
+    return r.json()
 
 
 def nom_affiche(batiment: str) -> str:
@@ -172,8 +189,29 @@ st.caption(
     "Aide à la décision : prévision horaire du lendemain, produite à 11 h."
 )
 
+with st.sidebar:
+    cle = st.text_input(
+        "Clé d'accès",
+        value=os.getenv("API_KEY", ""),
+        type="password"
+    ).strip()
+
+if not cle:
+    st.info("Saisissez votre clé d'accès dans la barre latérale.")
+    st.stop()
+
+if not cle.isascii():
+    st.error("Clé d'accès refusée : vérifiez la saisie.")
+    st.stop()
+
 try:
-    batiments = lister_batiments(API_URL)
+    batiments = lister_batiments(API_URL, cle)
+except requests.HTTPError as erreur:
+    if erreur.response is not None and erreur.response.status_code == 401:
+        st.error("Clé d'accès refusée : vérifiez la saisie.")
+    else:
+        st.error(f"Erreur de l'API : {erreur}")
+    st.stop()
 except requests.RequestException:
     st.error(
         f"L'API ne répond pas ({API_URL}). Lancez-la avec : "
@@ -230,7 +268,7 @@ jours = [
 try:
     with st.spinner("Calcul de la prévision..."):
         df = pd.concat(
-            [charger_jour(API_URL, batiment, j) for j in jours],
+            [charger_jour(API_URL, cle, batiment, j) for j in jours],
             ignore_index=True
         )
 
@@ -315,7 +353,7 @@ st.markdown(
 
 
 # Navigation par onglets
-onglets = ["Prévision", "Écarts prévu / réel", "Données"]
+onglets = ["Prévision", "Écarts prévu / réel", "Données", "Assistant"]
 
 if nb_jours > 1:
     onglets.insert(2, "Profil horaire")
@@ -387,6 +425,40 @@ with tabs["Données"]:
         file_name=f"prevision_{batiment}_{jours[0]}.csv",
         mime="text/csv"
     )
+
+
+# Onglet Assistant
+with tabs["Assistant"]:
+    st.caption(
+        "Réponses tirées des documents du projet. Vérifiez la source avant de décider."
+    )
+
+    question = st.text_area("Votre question", max_chars=500)
+
+    avec_prevision = st.checkbox(
+        "Utiliser la prévision du jour choisi comme contexte"
+    )
+
+    envoyer = st.button("Demander")
+    if envoyer and len(question.strip()) < 3:
+        st.warning("Écrivez une question d'au moins 3 caractères.")
+    elif envoyer:
+        corps = {"question": question.strip()}
+        if avec_prevision:
+            corps |= {"batiment": batiment, "jour": jours[0]}
+
+        try:
+            with st.spinner("Recherche dans les documents..."):
+                resultat = demander(API_URL, cle, corps)
+        except (requests.RequestException, ValueError) as erreur:
+            st.error(f"Réponse impossible : {erreur}")
+        else:
+            if resultat["refus"]:
+                st.warning(resultat["reponse"])
+            else:
+                st.write(resultat["reponse"])
+                for s in resultat["sources"]:
+                    st.caption(f"Source : {s['source']} ({s['fichier']})")
 
 
 # Limites du modèle

@@ -15,6 +15,8 @@ Chaque jour à 11 h, prévoir la consommation électrique des 24 heures du lende
 ```text
 Interface Streamlit  ──HTTP──>  API FastAPI  ──>  Modèle LightGBM + données préparées
      (port 8501)                (port 8000)
+                                    │
+                                    └──>  Assistant RAG : index du corpus + Ollama (port 11434)
 ```
 
 ## Données
@@ -36,6 +38,21 @@ pip install -r requirements.txt
 ```
 
 Puis récupérer les données et le modèle : voir « Données et modèles (DVC) ».
+
+Créer le fichier `.env` et y remplacer les trois clés d'exemple :
+
+```powershell
+Copy-Item .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(24))"    # une clé par rôle
+```
+
+Pour l'assistant, installer [Ollama](https://ollama.com), puis :
+
+```powershell
+ollama pull qwen3-embedding:0.6b
+ollama pull qwen2.5:1.5b
+python -m monprojet.rag.index    # construit index/ (plusieurs minutes sans carte graphique)
+```
 
 ## Données et modèles (DVC)
 
@@ -75,14 +92,16 @@ git push
 
 Même méthode pour le modèle, avec `models` et `models.dvc`. Le `dvc push` se fait toujours **avant** le `git push`, sinon les autres membres ne pourront pas récupérer les fichiers.
 
-### Ajouter un gros fichier (corpus ou index RAG)
+### Ajouter un gros fichier
 
-Les gros fichiers vont dans DVC et non dans Git. Pour un nouveau dossier, par exemple `rag_index/` :
+Le corpus RAG est petit (moins de 100 Ko) : il est dans Git. L'index (`index/`) n'est ni dans Git ni dans DVC : il se reconstruit avec `python -m monprojet.rag.index`.
+
+Les gros fichiers vont dans DVC et non dans Git. Pour un nouveau dossier, par exemple `gros_dossier/` :
 
 ```powershell
-dvc add rag_index
-git add rag_index.dvc .gitignore
-git commit -m "Versionne rag_index avec DVC"
+dvc add gros_dossier
+git add gros_dossier.dvc .gitignore
+git commit -m "Versionne gros_dossier avec DVC"
 dvc push
 git push
 ```
@@ -115,15 +134,31 @@ streamlit run ui/app.py                    # http://localhost:8501
 docker compose up --build
 ```
 
-Les dossiers `data/` et `models/` doivent exister en local (après un `dvc pull`) : ils sont montés en lecture seule.
+Les dossiers `data/` et `models/` doivent exister en local (après un `dvc pull`) : ils sont montés en lecture seule. Le fichier `.env` doit exister. Ollama tourne sur la machine hôte, hors de Docker.
 
 ## API
 
-| Méthode | Route | Description |
-|---|---|---|
-| GET | `/health` | État du service |
-| GET | `/batiments` | Liste des bâtiments disponibles |
-| GET | `/prevision/{batiment}?jour=AAAA-MM-JJ` | Prévision horaire d'une journée |
+La clé se transmet dans l'en-tête `X-API-Key`. Sans clé valide, l'API répond 401.
+
+| Méthode | Route | Rôle minimal | Description |
+|---|---|---|---|
+| GET | `/health` | aucun | État du service |
+| GET | `/batiments` | lecteur | Liste des bâtiments disponibles |
+| GET | `/prevision/{batiment}?jour=AAAA-MM-JJ` | lecteur | Prévision horaire d'une journée |
+| POST | `/assistant` | lecteur | Question sur les documents, avec la prévision d'un jour en option |
+| POST | `/assistant/reindexer` | admin | Reconstruit l'index du corpus |
+
+Un lecteur interroge les documents publics. Un gestionnaire et un admin voient aussi les documents internes (ADR 010).
+
+## Assistant documentaire (RAG)
+
+L'assistant répond à partir des documents de `corpus/`, cite ses sources et refuse quand il ne trouve rien. Les sources et leurs licences sont dans `docs/sources-corpus.md`.
+
+```powershell
+python -m monprojet.rag.evaluate    # rappel, refus hors corpus, fuites (Ollama requis)
+```
+
+Pour ajouter un document : créer un fichier `.md` dans `corpus/` avec l'en-tête `acces` et `source`, l'inscrire dans le registre, puis reconstruire l'index. Sans en-tête, un document est considéré comme interne.
 
 ## Qualité
 
@@ -142,7 +177,9 @@ GitHub Actions exécute ces vérifications et construit l'image Docker à chaque
 | `ui/` | Interface Streamlit |
 | `tests/` | Tests automatisés |
 | `notebooks/` | Exploration et préparation des données |
-| `docs/` | Étude de conception et décisions d'architecture (`docs/adr/`) |
+| `corpus/` | Documents de l'assistant |
+| `rag_eval/` | Questions et attaques pour évaluer l'assistant |
+| `docs/` | Étude de conception, sources du corpus et décisions d'architecture (`docs/adr/`) |
 
 ## Limites
 
