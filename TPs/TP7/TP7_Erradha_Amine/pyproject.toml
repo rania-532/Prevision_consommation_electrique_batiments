@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maintai"
+dynamic = ["version"]
+requires-python = ">=3.11"
+dependencies = ["numpy>=2", "pandas>=2.2", "scikit-learn>=1.5", "joblib>=1.4",
+                "fastapi>=0.115", "uvicorn>=0.30", "httpx>=0.27"]
+
+[project.scripts]
+maintai-predict = "maintai.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "maintai.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["maintai*"]
