@@ -1,0 +1,8 @@
+FROM python:3.12-slim
+WORKDIR /app
+COPY requirements-docker.txt requirements-ui.txt ./
+RUN pip install --no-cache-dir -r requirements-docker.txt -r requirements-ui.txt
+COPY maintai ./maintai
+COPY ui ./ui
+ENV PYTHONPATH=/app MAINTAI_DATA_PATH=/app/data/sensors.csv
+CMD ["python", "-m", "streamlit", "run", "ui/app.py", "--server.address=0.0.0.0"]
