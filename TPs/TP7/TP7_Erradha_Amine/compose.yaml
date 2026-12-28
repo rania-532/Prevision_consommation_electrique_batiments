@@ -1,0 +1,14 @@
+services:
+  api:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      MAINTAI_API_KEY: ${MAINTAI_API_KEY:?definir dans .env}
+    volumes: ["./models:/app/models:ro"]
+  ui:
+    build: {context: ., dockerfile: Dockerfile.ui}
+    ports: ["8501:8501"]
+    environment:
+      MAINTAI_API_URL: http://api:8000
+    volumes: ["./data:/app/data:ro"]
+    depends_on: [api]
