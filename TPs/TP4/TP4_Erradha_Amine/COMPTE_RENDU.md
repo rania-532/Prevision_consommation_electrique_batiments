@@ -1,6 +1,6 @@
 # Compte rendu · TP4 : MaintAI devient un package
 
-**Membre :** Erradha Amine · **Date :** [À REMPLIR]
+**Membre :** Amine Erradha · **Date :** 09/11/2026
 
 ## Réalisé
 - `pyproject.toml`, point d'entrée `maintai-predict`, wheel `maintai-0.2.0` construit (`python -m build`) et installé dans un venv vide.
@@ -16,7 +16,7 @@
 ```
 
 ## Git
-Pull request : [À REMPLIR] · Tag tp4 : [À REMPLIR] · Relecture : [À REMPLIR]
+Pull request : branche `tp4/erradha-amine` (PR à ouvrir : https://github.com/rania-532/Prevision_consommation_electrique_batiments/pull/new/tp4/erradha-amine) · Tag tp4 : oui (présent sur GitHub) · Relecture : en attente
 
 ## Ce qui reste flou
-[À REMPLIR]
+Rien de particulier.
