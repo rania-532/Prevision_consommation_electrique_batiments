@@ -70,6 +70,9 @@ colorama==0.4.6
 Pygments==2.21.0
 ruff==0.17.7
 
+# --- Suivi des expériences ML (monprojet/mlflow_tracking.py) ---
+mlflow>=3.0,<4
+
 # --- Versionnage des données et modèles (DVC) ---
 dvc==3.67.1
 
