@@ -73,7 +73,10 @@ def ecart_robuste(X: pd.DataFrame) -> tuple[pd.DataFrame, pd.Series]:
 def interpoler_petits_trous(
     df: pd.DataFrame, max_h: int
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Interpole uniquement les trous de longueur <= max_h ; retourne (df_interpole, masque_impute)."""
+    """Interpole les trous de longueur <= max_h.
+
+    Retourne le DataFrame interpolé et le masque des valeurs imputées.
+    """
     longueur = df.isna().apply(runs)
     a_remplir = df.isna() & (longueur <= max_h)
     interpole = df.interpolate(method="time", limit_area="inside")
@@ -211,7 +214,7 @@ def retards_disponibles_lendemain(
     retards: list[int],
     heure_production: int = HEURE_PRODUCTION,
 ) -> pd.DataFrame:
-    """Indique pour chaque retard L et chaque heure cible (0..23) du lendemain s'il est disponible."""
+    """Indique si chaque retard est disponible pour les heures cibles de J+1."""
     heures_cibles = np.arange(24)
     return pd.DataFrame(
         {lag: lag >= 25 + heures_cibles - heure_production for lag in retards},
@@ -231,7 +234,7 @@ def ajouter_retards(df: pd.DataFrame) -> pd.DataFrame:
  
  
 def masque_lignes_communes(df: pd.DataFrame) -> pd.Series:
-    """Lignes évaluables dont les retards 'toutes heures' sont présents (même jeu pour tous les modèles)."""
+    """Lignes évaluables avec tous les retards requis pour chaque modèle."""
     cols = [f"lag_{lag}" for lag in RETARDS_TOUTES_HEURES]
     return masque_lignes_evaluables(df) & df[cols].notna().all(axis=1)
  
