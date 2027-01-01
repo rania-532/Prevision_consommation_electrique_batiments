@@ -5,13 +5,13 @@ Renvoie une baseline et au moins trois modèles scikit-learn
 adaptés au type de problème défini dans config.TASK.
 """
 
-from monprojet import config
-
 from sklearn.dummy import DummyClassifier, DummyRegressor
-from sklearn.linear_model import LogisticRegression, Ridge
-from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
+from sklearn.linear_model import LogisticRegression, Ridge
 from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
+from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
+
+from monprojet import config
 
 
 def candidates() -> dict:
